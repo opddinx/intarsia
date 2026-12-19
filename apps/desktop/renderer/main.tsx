@@ -9,6 +9,7 @@ declare global {
 }
 const api = window.host;
 type Doc = {
+  outline?:{page:number,title:string,level?:number,guess?:boolean}[]
   rotation?:number;
   id: string;
   name: string;
@@ -74,7 +75,7 @@ function App() {
     );
   }
   async function reveal(a: Anchor) {
-    if(doc?.url!==a.doc.url||!a.doc.url)await open(a.doc);
+    if(doc?.url!==a.doc.url||!a.doc.url)await open({...a.doc,outline:docs.find(d=>d.id===a.doc.id)?.outline??a.doc.outline});
     A(a);
     if(active?.refs.some(r=>r.id===a.id))B(active.id);
     P(true);
@@ -85,6 +86,7 @@ function App() {
     let tries = 0;
     const interval = setInterval(() => {
       const el = document.querySelector('[data-page="' + a.page + '"]');
+      if(!el&&a.page)jump.current?.(a.page)
       if (++tries > 40 || el) clearInterval(interval);
       if (el) el.scrollIntoView({ block: "center" });
     }, 100);
@@ -195,6 +197,8 @@ function App() {
   const pdfDoc=docs.find(d=>!d.url)
   useEffect(()=>()=>{if(split)URL.revokeObjectURL(split)},[split])
   const currentInit=useRef(false)
+  const jump=useRef<any>(null)
+  function outline(items:any[],key=id){D(ds=>ds.map(d=>d.id===key?{...d,outline:items}:d))}
   const area = useRef<HTMLDivElement>(null),
     current = useRef("");
   const doc = docs.find((d) => d.id === id);
@@ -220,6 +224,7 @@ function App() {
     try {
       if (d.url) {
         const name = await api.openWeb(d.url);
+        if(!d.outline)outline(await api.headings(d.url),d.id)
         if (current.current === d.id)
           D((ds) =>
             ds.map((x) => (x.id === d.id ? { ...x, name: name || d.name } : x)),
@@ -427,11 +432,16 @@ function App() {
               </button>
               {backup}
             </div>
+            {doc&&<><h3>章節</h3>{doc.outline?.map((o,i)=><div key={i} style={{paddingLeft:8*(o.level||0)}}>
+              <button onClick={()=>doc.url?api.headings(doc.url,o.page-1):jump.current?.(o.page)}>{o.guess?'候補 ':''}{o.page}</button>
+              <input style={{maxWidth:115}} aria-label={'章節 '+(i+1)} value={o.title} onChange={e=>outline(doc.outline!.map((item,k)=>i===k?{...item,title:e.target.value,guess:false}:item))}/>
+              <button aria-label={'章節削除 '+(i+1)} onClick={()=>outline(doc.outline!.filter((_,k)=>i!==k))}>×</button></div>)}
+              <button onClick={()=>outline([...(doc.outline||[]),{page:sel?.page||1,title:sel?.exact?.slice(0,60)||"新しい章"}])}>章を追加</button></>}
             <h3>関係図</h3>
             {active && active.refs.length > 1 && (
               <>
                 <select value={label} onChange={(e) => K(e.target.value)}>
-                  {["引用", "前提", "導出", "支持", "反証"].map((x) => (
+                  {["引用","式","図","概念", "前提", "導出", "支持", "反証"].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
                 </select>
@@ -463,7 +473,8 @@ function App() {
                 }}
               >
                 <button onClick={() => reveal(a)}>{a.doc.name}</button>
-                <div>↓ {label}</div>
+                <div>↓ {label}{sel&&[a,b].some(r=>r.doc.id===sel.doc.id&&(r.page===sel.page||r.id===sel.id))&&<small> · 選択中</small>}</div>
+                <select aria-label="関係を変更" value={label} onChange={e=>link(edges.map((x,j)=>i===j?{...x,label:e.target.value,confirmed:false}:x))}>{["引用","式","図","概念","前提","導出","支持","反証"].map(x=><option key={x}>{x}</option>)}</select>
                 <button onClick={() => reveal(b)}>{b.doc.name}</button>
                 <button
                   onClick={() =>
@@ -504,7 +515,7 @@ function App() {
             </div>
           ) : src ? (
             <HeadlessPdf
-              restoreY={saved?.id===id?saved?.offset:0} rotation={doc.rotation||0} marks={sel?.doc.id===doc.id?sel.rects:undefined} key={src + doc.zoom+':'+(doc.rotation||0)}
+              jump={jump} outline={doc.outline?undefined:items=>outline(items)} restoreY={saved?.id===id?saved?.offset:0} rotation={doc.rotation||0} marks={sel?.doc.id===doc.id?sel.rects:undefined} key={src + doc.zoom+':'+(doc.rotation||0)}
               src={src}
               zoom={doc.zoom}
               crop={crop}

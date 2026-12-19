@@ -253,6 +253,12 @@ app.whenReady().then(() => {
       }
     })()`);
   });
+  ipcMain.handle("headings",async(e,url,index)=>{
+    trusted(e)
+    if(browser?.webContents.getURL()!==url)return []
+    if(Number.isInteger(index))return browser.webContents.executeJavaScript("document.querySelectorAll('h1,h2,h3,h4')["+index+"]?.scrollIntoView()")
+    return browser.webContents.executeJavaScript("Array.from(document.querySelectorAll('h1,h2,h3,h4')).slice(0,200).map((el,i)=>({title:el.innerText.slice(0,256),level:Number(el.tagName[1])-1,page:i+1}))")
+  })
   ipcMain.handle("capture",async(e,url)=>{
     trusted(e)
     if(!browser?.getVisible()||browser.webContents.getURL()!==url)throw Error("hidden")

@@ -129,13 +129,13 @@ function Crop({
   );
 }
 export function HeadlessPdf({
-  rotation, marks,restoreY,
+  rotation, marks,restoreY,outline,jump,
   src,
   zoom,
   select,
   crop,
 }: {
-  restoreY?:number;rotation:number; marks?:Record<number,any[]>;
+  outline?:(items:any[])=>void;jump?:React.MutableRefObject<any>;restoreY?:number;rotation:number; marks?:Record<number,any[]>;
   crop: boolean;
   src: string;
   zoom: number;
@@ -172,6 +172,20 @@ export function HeadlessPdf({
   return (
     <EmbedPDF
       onInitialized={async (registry) => {
+        if(jump)jump.current=(pageNumber:number)=>registry.getPlugin("scroll")?.provides?.().forDocument("reader").scrollToPage({pageNumber,behavior:"instant"})
+        if(outline)registry.getPlugin("document-manager")?.provides?.().onDocumentOpened(async({document:d}:any)=>{
+          if(!d)return
+          const {bookmarks}=await engine.getBookmarks(d).toPromise()
+          const flatten=(list:any[],level=0):any[]=>list.flatMap(b=>[{title:b.title,page:1+(b.target?.destination?.pageIndex??b.target?.action?.destination?.pageIndex??0),level},...flatten(b.children||[],level+1)])
+          if(bookmarks?.length)return outline(flatten(bookmarks))
+          const items=[]
+          for(const p of d.pages.slice(0,100)){
+            const {runs}=await engine.getPageTextRuns(d,p).toPromise()
+            const title=runs.find(r=>r.fontSize>=15&&r.text.trim())?.text.trim()
+            if(title)items.push({title,page:p.index+1,guess:true})
+          }
+          outline(items)
+        })
         let seq=0;const cap = registry.getPlugin("selection")?.provides?.();
         selection.current=cap.forDocument("reader");
         cap.enableForMode("pointerMode", { enableSelection: true });

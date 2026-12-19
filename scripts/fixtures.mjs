@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, degrees } from "pdf-lib";
+import { PDFName, PDFString, PDFDocument, StandardFonts, degrees } from "pdf-lib";
 import { writeFile, mkdir, readFile } from "node:fs/promises";
 await mkdir("tests/fixtures", { recursive: true });
 const pdf = await PDFDocument.create();
@@ -37,3 +37,13 @@ const raster=await PDFDocument.create()
 const shot=await raster.embedPng(await readFile('docs/evidence/p0-initial.png'))
 raster.addPage([612,792]).drawImage(shot,{x:0,y:0,width:612,height:792})
 await writeFile('.local/raster.pdf',await raster.save())
+const cited=await PDFDocument.create()
+const page=cited.addPage([612,792])
+page.drawText('Figure 1. See projection.pdf, Eq. (1)',{x:40,y:720})
+page.drawEllipse({x:160,y:580,xScale:90,yScale:50})
+const ctx=cited.context
+const root=ctx.nextRef(),entry=ctx.nextRef()
+ctx.assign(root,ctx.obj({Type:'Outlines',First:entry,Last:entry,Count:1}))
+ctx.assign(entry,ctx.obj({Title:PDFString.of("References"),Parent:root,Dest:[page.ref,'Fit']}))
+cited.catalog.set(PDFName.of('Outlines'),root)
+await writeFile('.local/citing.pdf',await cited.save())
