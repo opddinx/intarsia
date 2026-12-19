@@ -1,5 +1,9 @@
 # P0 統合検証の途中記録
 
+## 再開後の追加検証
+
+引用解決の独立モジュール `packages/reader-web/quote.mjs` を追加した。`node --test tests/quote.test.mjs` は4件PASS。段落挿入後の移動、同じ前後文ごとの複製による保留、引用消失、DOMと同じUTF-16オフセットを確認した。UIには未接続であり、T04の統合合格ではない。pnpm workspace定義も追加したが、pnpmによるlockfile生成・互換性検証はまだ行っていない。型検査と差分検査はPASS。P0の完了条件とT01〜T12の判定は変更していない。
+
 2026-12-20、Windows、Node 22.16.0、Electron 45.8.2。P0は未完了。P1以降には進んでいない。
 
 ## 確認できた経路
