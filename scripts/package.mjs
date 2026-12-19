@@ -4,7 +4,10 @@ import { join, resolve, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
 await mkdir(".local", { recursive: true });
 const out = await mkdtemp(resolve(".local/Intarsia-"));
-await cp("node_modules/electron/dist", out, { recursive: true, verbatimSymlinks:true });
+await cp("node_modules/electron/dist", out, {
+  recursive: true,
+  verbatimSymlinks: true,
+});
 const mac = process.platform === "darwin";
 const dest = join(
   out,
@@ -60,6 +63,8 @@ console.log(exe);
 if (process.argv.includes("--test"))
   process.exitCode =
     spawnSync(process.execPath, ["scripts/smoke.mjs"], {
-      stdio: "inherit",timeout:120000,killSignal:"SIGKILL",
+      stdio: "inherit",
+      timeout: 120000,
+      killSignal: "SIGKILL",
       env: { ...process.env, INTARSIA_EXE: exe },
     }).status ?? 1;

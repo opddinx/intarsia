@@ -28,16 +28,36 @@ app.whenReady().then(() => {
   const db = new DatabaseSync(
     path.join(app.getPath("userData"), "reader.sqlite"),
   );
-  const version=db.prepare("PRAGMA user_version").get().user_version
-  if(version>2)throw Error("新しいバージョンで開いてください")
-  if(version<2)db.exec("BEGIN IMMEDIATE;CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS invalid_layout(value TEXT);PRAGMA user_version=2;COMMIT")
-  const layout=db.prepare("SELECT value FROM records WHERE id='layout'").get()
-  if(layout){
-    try{
-      const state=JSON.parse(layout.value)
-      if(process.argv.includes('--reset-layout')||!Array.isArray(state.docs)||state.docs.some(d=>!d||typeof d.id!=='string'||typeof d.name!=='string'||!(d.zoom>0)||d.outline&&!Array.isArray(d.outline))||state.selection&&!state.selection.doc)throw Error('layout')
-    }catch{
-      db.exec("BEGIN;INSERT INTO invalid_layout SELECT value FROM records WHERE id='layout';DELETE FROM records WHERE id='layout';COMMIT")
+  const version = db.prepare("PRAGMA user_version").get().user_version;
+  if (version > 2) throw Error("新しいバージョンで開いてください");
+  if (version < 2)
+    db.exec(
+      "BEGIN IMMEDIATE;CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS invalid_layout(value TEXT);PRAGMA user_version=2;COMMIT",
+    );
+  const layout = db
+    .prepare("SELECT value FROM records WHERE id='layout'")
+    .get();
+  if (layout) {
+    try {
+      const state = JSON.parse(layout.value);
+      if (
+        process.argv.includes("--reset-layout") ||
+        !Array.isArray(state.docs) ||
+        state.docs.some(
+          (d) =>
+            !d ||
+            typeof d.id !== "string" ||
+            typeof d.name !== "string" ||
+            !(d.zoom > 0) ||
+            (d.outline && !Array.isArray(d.outline)),
+        ) ||
+        (state.selection && !state.selection.doc)
+      )
+        throw Error("layout");
+    } catch {
+      db.exec(
+        "BEGIN;INSERT INTO invalid_layout SELECT value FROM records WHERE id='layout';DELETE FROM records WHERE id='layout';COMMIT",
+      );
     }
   }
   const dir = app.getPath("userData");
@@ -46,7 +66,8 @@ app.whenReady().then(() => {
     if (typeof id !== "string") throw Error("DENIED");
     if (/^[a-f0-9]{64}$/.test(id))
       return new Uint8Array(await fs.readFile(path.join(dir, id + ".pdf")));
-    if(!["layout","notes","turns","widgets","edges"].includes(id))throw Error("権限外の資料またはセッション")
+    if (!["layout", "notes", "turns", "widgets", "edges"].includes(id))
+      throw Error("権限外の資料またはセッション");
     return JSON.parse(
       db.prepare("SELECT value FROM records WHERE id=?").get(id)?.value ??
         "null",
@@ -110,14 +131,23 @@ app.whenReady().then(() => {
     trusted(e);
     destroy();
   });
-  ipcMain.handle("controls",async e=>{
-    trusted(e)
-    const frame=preview&&!preview.isDestroyed()&&preview.webContents.mainFrame.frames[0]
-    if(!frame)return []
-    const values=await frame.executeJavaScript("Array.from(document.querySelectorAll('input[type=range],input[type=checkbox]')).slice(0,64).map(el=>el.type==='range'?Number(el.value):el.checked)")
-    return Array.isArray(values)&&values.length<=64&&values.every(v=>typeof v==='boolean'||Number.isFinite(v))?values:[]
-  })
-  ipcMain.handle("preview", async (e, source, input,controls=[]) => {
+  ipcMain.handle("controls", async (e) => {
+    trusted(e);
+    const frame =
+      preview &&
+      !preview.isDestroyed() &&
+      preview.webContents.mainFrame.frames[0];
+    if (!frame) return [];
+    const values = await frame.executeJavaScript(
+      "Array.from(document.querySelectorAll('input[type=range],input[type=checkbox]')).slice(0,64).map(el=>el.type==='range'?Number(el.value):el.checked)",
+    );
+    return Array.isArray(values) &&
+      values.length <= 64 &&
+      values.every((v) => typeof v === "boolean" || Number.isFinite(v))
+      ? values
+      : [];
+  });
+  ipcMain.handle("preview", async (e, source, input, controls = []) => {
     trusted(e);
     if (process.argv.includes("--safe-mode")) throw Error("拡張停止中");
     const { WidgetHistory, isolatedHtml } = await import(
@@ -151,9 +181,17 @@ app.whenReady().then(() => {
     wc.setWindowOpenHandler(() => ({ action: "deny" }));
     wc.on("will-navigate", (e) => e.preventDefault());
     wc.on("will-frame-navigate", (e) => e.preventDefault());
-    w.on("unresponsive", () => {if(!w.isDestroyed())w.destroy()});
+    w.on("unresponsive", () => {
+      if (!w.isDestroyed()) w.destroy();
+    });
     const html = isolatedHtml(
-      "window.selectionText=" + JSON.stringify(input) + ";\n" + source+"\n;queueMicrotask(()=>{const values="+JSON.stringify(controls)+";document.querySelectorAll('input[type=range],input[type=checkbox]').forEach((el,i)=>{if(i>=values.length)return;if(el.type==='range')el.value=values[i];else el.checked=values[i];for(const type of ['input','change'])el.dispatchEvent(new Event(type,{bubbles:true}))})})",
+      "window.selectionText=" +
+        JSON.stringify(input) +
+        ";\n" +
+        source +
+        "\n;queueMicrotask(()=>{const values=" +
+        JSON.stringify(controls) +
+        ";document.querySelectorAll('input[type=range],input[type=checkbox]').forEach((el,i)=>{if(i>=values.length)return;if(el.type==='range')el.value=values[i];else el.checked=values[i];for(const type of ['input','change'])el.dispatchEvent(new Event(type,{bubbles:true}))})})",
     );
     const wrapper =
       '<style>body{margin:0}iframe{border:none;width:100%;height:100%}</style><iframe sandbox="allow-scripts" srcdoc="' +
@@ -262,19 +300,27 @@ app.whenReady().then(() => {
       }
     })()`);
   });
-  ipcMain.handle("headings",async(e,url,index)=>{
-    trusted(e)
-    if(browser?.webContents.getURL()!==url)return []
-    if(Number.isInteger(index))return browser.webContents.executeJavaScript("document.querySelectorAll('h1,h2,h3,h4')["+index+"]?.scrollIntoView()")
-    return browser.webContents.executeJavaScript("Array.from(document.querySelectorAll('h1,h2,h3,h4')).slice(0,200).map((el,i)=>({title:el.innerText.slice(0,256),level:Number(el.tagName[1])-1,page:i+1}))")
-  })
-  ipcMain.handle("capture",async(e,url)=>{
-    trusted(e)
-    if(!browser?.getVisible()||browser.webContents.getURL()!==url)throw Error("hidden")
-    const image=await browser.webContents.capturePage()
-    if(browser.webContents.getURL()!==url)throw Error("changed")
-    return image.toDataURL()
-  })
+  ipcMain.handle("headings", async (e, url, index) => {
+    trusted(e);
+    if (browser?.webContents.getURL() !== url) return [];
+    if (Number.isInteger(index))
+      return browser.webContents.executeJavaScript(
+        "document.querySelectorAll('h1,h2,h3,h4')[" +
+          index +
+          "]?.scrollIntoView()",
+      );
+    return browser.webContents.executeJavaScript(
+      "Array.from(document.querySelectorAll('h1,h2,h3,h4')).slice(0,200).map((el,i)=>({title:el.innerText.slice(0,256),level:Number(el.tagName[1])-1,page:i+1}))",
+    );
+  });
+  ipcMain.handle("capture", async (e, url) => {
+    trusted(e);
+    if (!browser?.getVisible() || browser.webContents.getURL() !== url)
+      throw Error("hidden");
+    const image = await browser.webContents.capturePage();
+    if (browser.webContents.getURL() !== url) throw Error("changed");
+    return image.toDataURL();
+  });
   ipcMain.handle("web:open", async (e, url) => {
     trusted(e);
     const parsed = new URL(url);
@@ -316,7 +362,7 @@ app.whenReady().then(() => {
     trusted(e);
     if (!browser) return;
     if (!b) {
-      if(browser.webContents.isFocused())win.webContents.focus()
+      if (browser.webContents.isFocused()) win.webContents.focus();
       browser.setVisible(false);
       return;
     }

@@ -1,4 +1,4 @@
-import {screens} from './screens.mjs'
+import { screens } from "./screens.mjs";
 import { resolve } from "node:path";
 import { _electron as electron } from "@playwright/test";
 import { createServer } from "node:http";
@@ -21,23 +21,31 @@ try {
       ],
     });
   app = await launch(profile);
-  let page = await app.firstWindow({timeout:15000});
+  let page = await app.firstWindow({ timeout: 15000 });
   page.on("pageerror", (e) => console.log(e.message));
   page.setDefaultTimeout(5000);
   page.on("console", (m) => {
     if (m.type() === "error") console.log("renderer:", m.text());
   });
   await page.getByRole("button", { name: "PDFを開く", exact: true }).waitFor();
-  await screens(app,page,'initial')
-  await page.keyboard.press('Tab')
-  if(!await page.evaluate(()=>document.activeElement.matches(':focus-visible')))throw Error('focus')
+  await screens(app, page, "initial");
+  await page.keyboard.press("Tab");
+  if (
+    !(await page.evaluate(() =>
+      document.activeElement.matches(":focus-visible"),
+    ))
+  )
+    throw Error("focus");
   await mkdir("docs/evidence", { recursive: true });
   await page.screenshot({ path: ".local/p1-initial.png" });
   await page
     .getByRole("textbox", { name: "URL", exact: true })
     .fill(`http://127.0.0.1:${server.address().port}`);
   await page.locator("form button").click();
-  await page.locator('header').getByText('Projection notes',{exact:true}).waitFor({timeout:12000})
+  await page
+    .locator("header")
+    .getByText("Projection notes", { exact: true })
+    .waitFor({ timeout: 12000 });
   for (let i = 0; i < 50; i++) {
     if (
       await app.evaluate(({ webContents }) =>
@@ -58,34 +66,55 @@ try {
       `(()=>{const text=document.querySelector('p').firstChild;const range=document.createRange();range.setStart(text,2);range.setEnd(text,3);getSelection().removeAllRanges();getSelection().addRange(range);dispatchEvent(new MouseEvent('mouseup'));})()`,
     );
   });
-  await screens(app,page,'article')
+  await screens(app, page, "article");
   if (process.argv.includes("--live")) {
     await page.getByText("訳す").click();
     await page.getByText("Codexに送信").click();
     await page.locator("article").waitFor({ timeout: 45000 });
-    await screens(app,page,"translation")
+    await screens(app, page, "translation");
     console.log("ACP", await page.locator("article p").innerText());
   }
   await page.getByText("新規メモ").click();
   await page.locator("textarea[aria-label=メモ]").fill("検証用メモ");
   await page.getByText("保存済み").waitFor();
   await page.screenshot({ path: ".local/p1-web-selection.png" });
-  const mutate=code=>app.evaluate(({webContents},code)=>webContents.getAllWebContents().find(w=>w.getURL().startsWith('http://127.0.0.1:')).executeJavaScript(code),code)
-  const cite=page.locator('aside').getByText('Projection notes',{exact:true}).first()
-  await mutate("document.body.prepend('added');getSelection().removeAllRanges()")
-  await cite.click()
-  await page.waitForTimeout(200)
-  if(await mutate("getSelection().toString()")!=="J")throw Error('shift')
-  for(const change of ["document.body.innerHTML+=document.body.innerHTML","document.querySelectorAll('p').forEach(p=>p.remove())"]){
-    await mutate(change)
-    await cite.click()
-    await page.getByText("位置を選び直してください",{exact:false}).first().waitFor()
+  const mutate = (code) =>
+    app.evaluate(
+      ({ webContents }, code) =>
+        webContents
+          .getAllWebContents()
+          .find((w) => w.getURL().startsWith("http://127.0.0.1:"))
+          .executeJavaScript(code),
+      code,
+    );
+  const cite = page
+    .locator("aside")
+    .getByText("Projection notes", { exact: true })
+    .first();
+  await mutate(
+    "document.body.prepend('added');getSelection().removeAllRanges()",
+  );
+  await cite.click();
+  await page.waitForTimeout(200);
+  if ((await mutate("getSelection().toString()")) !== "J") throw Error("shift");
+  for (const change of [
+    "document.body.innerHTML+=document.body.innerHTML",
+    "document.querySelectorAll('p').forEach(p=>p.remove())",
+  ]) {
+    await mutate(change);
+    await cite.click();
+    await page
+      .getByText("位置を選び直してください", { exact: false })
+      .first()
+      .waitFor();
   }
-  await screens(app,page,'missing')
-  await mutate("getSelection().selectAllChildren(document.querySelector('h1'));dispatchEvent(new MouseEvent('mouseup'))")
-  await page.getByText("ここに再接続").click()
-  await page.getByText("元の引用　J").waitFor()
-  console.log("T04 PASS")
+  await screens(app, page, "missing");
+  await mutate(
+    "getSelection().selectAllChildren(document.querySelector('h1'));dispatchEvent(new MouseEvent('mouseup'))",
+  );
+  await page.getByText("ここに再接続").click();
+  await page.getByText("元の引用　J").waitFor();
+  console.log("T04 PASS");
   await page.getByRole("button", { name: "ペインを閉じる" }).click();
   await app.evaluate(({ dialog }) => {
     dialog.showOpenDialog = async () => ({
@@ -97,9 +126,10 @@ try {
   await page.getByText("PDFを開く").click();
   let img = page.locator('[data-page="1"] img').first();
   await img.waitFor({ timeout: 5000 });
-  await screens(app,page,'pdf')
-  const b = await img.boundingBox();
+  await screens(app, page, "pdf");
+  await img.evaluate((el) => el.decode());
   await page.waitForTimeout(500);
+  const b = await img.boundingBox();
   await page.mouse.move(b.x + 51, b.y + 132);
   await page.mouse.down();
   await page.mouse.move(b.x + 55, b.y + 132, { steps: 8 });
@@ -107,103 +137,209 @@ try {
   await page.screenshot({ path: ".local/check.png" });
   await page.locator("blockquote").waitFor({ timeout: 3000 });
   if ((await page.locator("blockquote").innerText()).trim() !== "J")
-    throw Error("wrong glyph");
-  async function measure(win){
-    const marker=win.locator('[data-page="1"] [data-anchor]').first()
-    await marker.waitFor({timeout:5000})
-    return marker.evaluate(m=>{const r=m.getBoundingClientRect(),p=m.closest('[data-page]').getBoundingClientRect();return [r.x-p.x,r.y-p.y,r.right-p.x,r.bottom-p.y]})
+    throw Error(
+      "wrong glyph " +
+        JSON.stringify([b, await page.locator("blockquote").innerText()]),
+    );
+  async function measure(win) {
+    const marker = win.locator('[data-page="1"] [data-anchor]').first();
+    await marker.waitFor({ timeout: 5000 });
+    return marker.evaluate((m) => {
+      const r = m.getBoundingClientRect(),
+        p = m.closest("[data-page]").getBoundingClientRect();
+      return [r.x - p.x, r.y - p.y, r.right - p.x, r.bottom - p.y];
+    });
   }
-  const base=await measure(page)
-  console.log('J',base)
-  if(base[0]<50||base[2]>59)throw Error('wrong J position')
-  for(const z of [.5,2,1]){
-    await page.getByText(z*100+'%',{exact:true}).click()
-    await page.waitForFunction(z=>Math.abs((document.querySelector('[data-page="1"]')?.clientWidth||0)-612*z)<1,z)
-    if(z===2)await screens(app,page,'zoom')
-    const actual=await measure(page)
-    if(actual.some((x,i)=>Math.abs(x-base[i]*z)>2))throw Error('scale '+actual)
+  const base = await measure(page);
+  console.log("J", base);
+  if (base[0] < 50 || base[2] > 59) throw Error("wrong J position");
+  for (const z of [0.5, 2, 1]) {
+    await page.getByText(z * 100 + "%", { exact: true }).click();
+    await page.waitForFunction(
+      (z) =>
+        Math.abs(
+          (document.querySelector('[data-page="1"]')?.clientWidth || 0) -
+            612 * z,
+        ) < 1,
+      z,
+    );
+    if (z === 2) await screens(app, page, "zoom");
+    const actual = await measure(page);
+    if (actual.some((x, i) => Math.abs(x - base[i] * z) > 2))
+      throw Error("scale " + actual);
   }
-  for(let i=1;i<=4;i++){
-    await page.getByText('回転',{exact:true}).click()
-    await page.waitForFunction(w=>document.querySelector('[data-page="1"]')?.getBoundingClientRect().width===w,i%2?792:612,{timeout:5000})
-    const [l,t,r,b]=base
-    const expected=[[l,t,r,b],[792-b,l,792-t,r],[612-r,792-b,612-l,792-t],[t,612-r,b,612-l]][i%4]
-    const actual=await measure(page)
-    if(actual.some((x,j)=>Math.abs(x-expected[j])>2))throw Error('rotation '+actual)
+  for (let i = 1; i <= 4; i++) {
+    await page.getByText("回転", { exact: true }).click();
+    await page.waitForFunction(
+      (w) =>
+        document.querySelector('[data-page="1"]')?.getBoundingClientRect()
+          .width === w,
+      i % 2 ? 792 : 612,
+      { timeout: 5000 },
+    );
+    const [l, t, r, b] = base;
+    const expected = [
+      [l, t, r, b],
+      [792 - b, l, 792 - t, r],
+      [612 - r, 792 - b, 612 - l, 792 - t],
+      [t, 612 - r, b, 612 - l],
+    ][i % 4];
+    const actual = await measure(page);
+    if (actual.some((x, j) => Math.abs(x - expected[j]) > 2))
+      throw Error("rotation " + actual);
   }
-  if(process.argv.includes("--screens")){
-    const field=page.locator('[aria-label=指示]')
-    await field.fill('変換中')
-    await field.dispatchEvent('keydown',{key:'Enter',ctrlKey:true,isComposing:true})
-    if(await page.getByText("停止",{exact:true}).count())throw Error("IME")
+  if (process.argv.includes("--screens")) {
+    const field = page.locator("[aria-label=指示]");
+    await field.fill("変換中");
+    await field.dispatchEvent("keydown", {
+      key: "Enter",
+      ctrlKey: true,
+      isComposing: true,
+    });
+    if (await page.getByText("停止", { exact: true }).count())
+      throw Error("IME");
   }
-  await page.getByText("ペインを閉じる").click()
-  await app.close()
-  app=await launch(profile)
-  page=await app.firstWindow({timeout:15000})
-  page.setDefaultTimeout(5000)
-  img=page.locator('[data-page="1"] img').first()
-  await img.waitFor()
-  const reopened=await measure(page)
-  if(reopened.some((x,i)=>Math.abs(x-base[i])>2))throw Error('restart')
-  console.log('T01 PASS',reopened)
-  if(process.argv.includes('--reading')){
-    const click=name=>page.getByRole('button',{name,exact:true}).first().click()
-    const send=async()=>click('Codexに送信')
-    const input=page.locator('[aria-label=指示]')
-    const turns=()=>page.evaluate(()=>window.host.read('turns'))
-    const wait=async n=>{await page.locator('article').nth(n-1).waitFor({timeout:90000});return (await turns())[0]}
-    await click('メモ');await click('添付');await input.fill('これを説明して。1文で');await send()
-    await page.locator('header').getByText('Projection notes').click()
-    await page.waitForTimeout(500)
-    await app.evaluate(({webContents})=>webContents.getAllWebContents().find(w=>w.getURL().startsWith('http://127.0.0.1:')).executeJavaScript("getSelection().selectAllChildren(document.querySelector('p'));dispatchEvent(new MouseEvent('mouseup'))"))
-    await page.locator('blockquote').getByText(/projects/).waitFor()
-    const a=await wait(1)
-    if(a.refs.length!==1||a.refs[0].doc.url||a.refs[0].exact!=='J')throw Error('late')
-    await click('添付');await click('添付');await page.getByText('外す').last().click()
-    await input.fill('2つの抜粋を1文で比較');await send()
-    const b=await wait(2)
-    if(b.refs.length!==2||!b.refs[1].doc.url)throw Error('attachments')
-    await send();await click('停止');await page.getByText('Codexに送信').waitFor({timeout:25000})
-    if((await turns()).length!==2)throw Error('stop')
-    console.log('T05 PASS')
-    let count=2
-    for(const action of ['訳す','短く','補足','導出','図解','比較','質問']){
-      await click(action)
-      if(action==='質問')await input.fill('zの意味を一文で')
-      await send()
-      const t=await wait(++count)
-      console.log(action,t.answer.slice(0,500))
-      if(!t.refs[0].exact.includes('projects')||action==='短く'&&t.answer.trim().length>100)throw Error('scope')
+  await page.getByText("ペインを閉じる").click();
+  await app.close();
+  app = await launch(profile);
+  page = await app.firstWindow({ timeout: 15000 });
+  page.setDefaultTimeout(5000);
+  img = page.locator('[data-page="1"] img').first();
+  await img.waitFor();
+  const reopened = await measure(page);
+  if (reopened.some((x, i) => Math.abs(x - base[i]) > 2))
+    throw Error("restart");
+  console.log("T01 PASS", reopened);
+  if (process.argv.includes("--reading")) {
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).first().click();
+    const send = async () => click("Codexに送信");
+    const input = page.locator("[aria-label=指示]");
+    const turns = () => page.evaluate(() => window.host.read("turns"));
+    const wait = async (n) => {
+      await page
+        .locator("article")
+        .nth(n - 1)
+        .waitFor({ timeout: 90000 });
+      return (await turns())[0];
+    };
+    await click("メモ");
+    await click("添付");
+    await input.fill("これを説明して。1文で");
+    await send();
+    await page.locator("header").getByText("Projection notes").click();
+    await page.waitForTimeout(500);
+    await app.evaluate(({ webContents }) =>
+      webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().startsWith("http://127.0.0.1:"))
+        .executeJavaScript(
+          "getSelection().selectAllChildren(document.querySelector('p'));dispatchEvent(new MouseEvent('mouseup'))",
+        ),
+    );
+    await page
+      .locator("blockquote")
+      .getByText(/projects/)
+      .waitFor();
+    const a = await wait(1);
+    if (a.refs.length !== 1 || a.refs[0].doc.url || a.refs[0].exact !== "J")
+      throw Error("late");
+    await click("添付");
+    await click("添付");
+    await page.getByText("外す").last().click();
+    await input.fill("2つの抜粋を1文で比較");
+    await send();
+    const b = await wait(2);
+    if (b.refs.length !== 2 || !b.refs[1].doc.url) throw Error("attachments");
+    await send();
+    await click("停止");
+    await page.getByText("Codexに送信").waitFor({ timeout: 25000 });
+    if ((await turns()).length !== 2) throw Error("stop");
+    console.log("T05 PASS");
+    let count = 2;
+    for (const action of [
+      "訳す",
+      "短く",
+      "補足",
+      "導出",
+      "図解",
+      "比較",
+      "質問",
+    ]) {
+      await click(action);
+      if (action === "質問") await input.fill("zの意味を一文で");
+      await send();
+      const t = await wait(++count);
+      console.log(action, t.answer.slice(0, 500));
+      if (
+        !t.refs[0].exact.includes("projects") ||
+        (action === "短く" && t.answer.trim().length > 100)
+      )
+        throw Error("scope");
     }
-    const p=page.locator('article p').first()
-    await p.evaluate(el=>getSelection().setBaseAndExtent(el.firstChild,0,el.firstChild,4))
-    await click('回答を保存')
-    const memo=page.locator('[aria-label=メモ]')
-    if((await memo.inputValue()).length!==4)throw Error('partial')
-    await memo.fill('編集済み');await click('親回答')
-    await page.locator('article').first().getByText('Projection notes',{exact:true}).click()
-    console.log('T06 operations PASS')
-    process.exitCode=0
-    await app.close();server.close();process.exit(0)
+    const p = page.locator("article p").first();
+    await p.evaluate((el) =>
+      getSelection().setBaseAndExtent(el.firstChild, 0, el.firstChild, 4),
+    );
+    await click("回答を保存");
+    const memo = page.locator("[aria-label=メモ]");
+    if ((await memo.inputValue()).length !== 4) throw Error("partial");
+    await memo.fill("編集済み");
+    await click("親回答");
+    await page
+      .locator("article")
+      .first()
+      .getByText("Projection notes", { exact: true })
+      .click();
+    console.log("T06 operations PASS");
+    process.exitCode = 0;
+    await app.close();
+    server.close();
+    process.exit(0);
   }
-  await page.getByText('メモ',{exact:true}).click()
-  await page.getByText('検証用メモ',{exact:true}).first().click()
-  await page.getByText("50%",{exact:true}).click()
-  await page.locator('[data-page="2"] img').first().waitFor()
-  await page.waitForTimeout(450)
-  const start=await img.boundingBox()
-  const second=await page.locator('[data-page="2"] img').first().boundingBox()
-  const drag=async(x,y,u,v)=>{
-    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(u,v,{steps:15});await page.mouse.up();await page.waitForTimeout(900)
-    return page.evaluate(()=>window.host.read("layout").then(l=>l.selection))
-  }
-  console.log(start,second);await page.screenshot({path:".local/half.png"})
-  const columns=await drag(start.x+21,start.y+309,start.x+190,start.y+56)
-  const pages=await drag(start.x+170,start.y+309,second.x+55,second.y+56)
-  if(!/Column 1, line 25.*\s+Column 2, line 1/.test(columns.exact)||!pages.exact.includes('Projection study - 2')||!pages.rects[0]?.length||!pages.rects[1]?.length)throw Error('order')
-  await page.getByText("100%",{exact:true}).click()
-  await page.waitForTimeout(400)
+  await page.getByText("メモ", { exact: true }).click();
+  await page.getByText("検証用メモ", { exact: true }).first().click();
+  await page.getByText("50%", { exact: true }).click();
+  await page.locator('[data-page="2"] img').first().waitFor();
+  await page.waitForTimeout(450);
+  const start = await img.boundingBox();
+  const second = await page
+    .locator('[data-page="2"] img')
+    .first()
+    .boundingBox();
+  const drag = async (x, y, u, v) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(u, v, { steps: 15 });
+    await page.mouse.up();
+    await page.waitForTimeout(900);
+    return page.evaluate(() =>
+      window.host.read("layout").then((l) => l.selection),
+    );
+  };
+  console.log(start, second);
+  await page.screenshot({ path: ".local/half.png" });
+  const columns = await drag(
+    start.x + 21,
+    start.y + 309,
+    start.x + 190,
+    start.y + 56,
+  );
+  const pages = await drag(
+    start.x + 170,
+    start.y + 309,
+    second.x + 55,
+    second.y + 56,
+  );
+  if (
+    !/Column 1, line 25.*\s+Column 2, line 1/.test(columns.exact) ||
+    !pages.exact.includes("Projection study - 2") ||
+    !pages.rects[0]?.length ||
+    !pages.rects[1]?.length
+  )
+    throw Error("order");
+  await page.getByText("100%", { exact: true }).click();
+  await page.waitForTimeout(400);
   await page.getByText("矩形", { exact: true }).click();
   const rect = await img.boundingBox();
   await page.mouse.move(rect.x + 37, rect.y + 53);
@@ -230,34 +366,47 @@ try {
     for (const [i, p] of [
       "この式を図にして。奥行きと焦点距離を動かして、3Dの点群と投影楕円を並べたい。平均(0,0,z)、共分散diag(0.04,0.01,0.01)。固定点は各軸±1の全8組に(.2,.1,.1)を成分ごとに掛け平均に加える。range id=z 1..10 初期4、id=f 初期800。σX,σYをid=sx,syの要素のtextContentに数値のみで出す。日本語。簡潔に。",
       "直接投影した点と一次近似のずれをRMSで表示して。id=rms のtextContentに小数6桁の数値のみ。id=flat のcheckboxをオンにすると全点深度一定。既存idと機能維持。",
-      "点の色を切替えるボタン「配色」を追加し、Reset ボタンも追加。既存idとRMSを維持。"
+      "点の色を切替えるボタン「配色」を追加し、Reset ボタンも追加。既存idとRMSを維持。",
     ].entries()) {
       await page.locator("[aria-label=指示]").fill(p);
       const w = await show(i ? "この図を変更" : "図を生成");
-      const frame=w.frameLocator("iframe")
-      const js=await page.locator("[aria-label=ソース]").inputValue()
-      await writeFile("docs/evidence/t07-"+i+".js.txt",js)
-      await w.screenshot({path:"docs/evidence/t07-"+i+".png"})
-      async function check(id,n){
-        const v=Number(await frame.locator('#'+id).textContent({timeout:5000}))
-        if(!Number.isFinite(v)||Math.abs(v-n)>0.00001)throw Error(id+' '+v+' != '+n)
+      const frame = w.frameLocator("iframe");
+      const js = await page.locator("[aria-label=ソース]").inputValue();
+      await writeFile("docs/evidence/t07-" + i + ".js.txt", js);
+      await w.screenshot({ path: "docs/evidence/t07-" + i + ".png" });
+      async function check(id, n) {
+        const v = Number(
+          await frame.locator("#" + id).textContent({ timeout: 5000 }),
+        );
+        if (!Number.isFinite(v) || Math.abs(v - n) > 0.00001)
+          throw Error(id + " " + v + " != " + n);
       }
-      await check('sx',40);await check('sy',20)
-      if(i){
-        const expected=Math.sqrt([3.9,4.1].reduce((sum,z)=>sum+(.04+.01)*(800/z-200)**2,0)/2)
-        await check('rms',expected)
-        await frame.locator('#flat').check()
-        await check('rms',0)
-        await frame.locator('#flat').uncheck()
+      await check("sx", 40);
+      await check("sy", 20);
+      if (i) {
+        const expected = Math.sqrt(
+          [3.9, 4.1].reduce(
+            (sum, z) => sum + (0.04 + 0.01) * (800 / z - 200) ** 2,
+            0,
+          ) / 2,
+        );
+        await check("rms", expected);
+        await frame.locator("#flat").check();
+        await check("rms", 0);
+        await frame.locator("#flat").uncheck();
       }
-      await frame.locator('#z').evaluate(el=>{el.value='8';el.dispatchEvent(new Event('input',{bubbles:true}))})
-      await check('sx',20);await check('sy',10)
-      if(i===2){
-        await frame.getByText("配色",{exact:true}).click()
-        await frame.getByText("Reset",{exact:true}).click()
-        await check('sx',40)
+      await frame.locator("#z").evaluate((el) => {
+        el.value = "8";
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await check("sx", 20);
+      await check("sy", 10);
+      if (i === 2) {
+        await frame.getByText("配色", { exact: true }).click();
+        await frame.getByText("Reset", { exact: true }).click();
+        await check("sx", 40);
       }
-      console.log('T07 version',i+1)
+      console.log("T07 version", i + 1);
       await button("適用").click();
       await button("版 " + (i + 1)).waitFor();
     }
@@ -287,7 +436,7 @@ try {
   await page.getByText("最初の2件を結ぶ").click();
   await page.getByText("未確認").click();
   await page.getByText("確認済み").waitFor();
-  await screens(app,page,"graph")
+  await screens(app, page, "graph");
   await page.screenshot({ path: ".local/graph.png" });
   const parent = profile + "-backup";
   await mkdir(parent);
@@ -297,7 +446,7 @@ try {
   await page.getByText("バックアップと書き出し").click();
   await page.getByText("書き出しました").waitFor();
   const backup = resolve(parent, (await readdir(parent))[0]);
-  console.log('Offline test profile',backup);
+  console.log("Offline test profile", backup);
   if (
     !(await readFile(resolve(backup, "notes.md"), "utf8")).includes(
       "検証用メモ",
@@ -311,14 +460,15 @@ try {
     throw Error("edge");
   await app.close();
   app = await launch(backup);
-  const restored = await app.firstWindow({timeout:15000});
+  const restored = await app.firstWindow({ timeout: 15000 });
   await restored
     .locator('[data-page="1"] img')
     .first()
     .waitFor({ timeout: 10000 });
-  if(String(await measure(restored))!=='37,53,290,73')throw Error('crop bounds')
+  if (String(await measure(restored)) !== "37,53,290,73")
+    throw Error("crop bounds");
   await restored.getByText("資料", { exact: true }).click();
-  await restored.getByText("確認済み").waitFor({timeout:10000});
+  await restored.getByText("確認済み").waitFor({ timeout: 10000 });
   if (process.argv.includes("--figure")) {
     await restored.locator("header").getByText("Projection notes").click();
     await restored.waitForTimeout(1000);
@@ -349,101 +499,177 @@ try {
       throw Error("wrong clone input");
     console.log("Web reuse PASS");
   }
-  const long=resolve('.local/'+ '長い論文題名'.repeat(15)+'.pdf')
-  await writeFile(long,await readFile('.local/raster.pdf'))
-  await app.evaluate(({dialog},long)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[long]})},long)
-  await restored.getByText('＋',{exact:true}).click()
-  await restored.getByText('PDFを開く').click()
-  const tab=restored.locator('header button[aria-pressed=true]')
-  await tab.waitFor()
-  if(!await tab.evaluate(el=>el.title.length>60&&el.scrollWidth>el.clientWidth))throw Error('long title')
-  const raster=restored.locator('[data-page="1"] img').first()
-  await raster.waitFor({timeout:5000})
-  await restored.getByText('矩形',{exact:true}).click()
-  const pos=await raster.boundingBox()
-  await restored.mouse.move(pos.x+50,pos.y+60);await restored.mouse.down()
-  await restored.mouse.move(pos.x+150,pos.y+100,{steps:8});await restored.mouse.up()
-  await restored.locator('blockquote img').waitFor({timeout:4000})
-  if(await restored.locator('blockquote').innerText())throw Error("invented text")
-  console.log("T02 PASS")
-  restored.setDefaultTimeout(5000)
-  await restored.locator("header").getByText("Projection notes").click()
-  await restored.getByText("分割",{exact:true}).click()
-  await restored.locator('[data-page="1"] img').first().waitFor()
-  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().startsWith("file:")).maximize())
-  for(let i=0;i<100;i++){
-    if(await app.evaluate(({webContents})=>webContents.getAllWebContents().some(w=>w.getURL().startsWith("http://127.0.0.1:")&&!w.isLoading())))break
-    await restored.waitForTimeout(100)
+  const long = resolve(".local/" + "長い論文題名".repeat(15) + ".pdf");
+  await writeFile(long, await readFile(".local/raster.pdf"));
+  await app.evaluate(({ dialog }, long) => {
+    dialog.showOpenDialog = async () => ({
+      canceled: false,
+      filePaths: [long],
+    });
+  }, long);
+  await restored.getByText("＋", { exact: true }).click();
+  await restored.getByText("PDFを開く").click();
+  const tab = restored.locator("header button[aria-pressed=true]");
+  await tab.waitFor();
+  if (
+    !(await tab.evaluate(
+      (el) => el.title.length > 60 && el.scrollWidth > el.clientWidth,
+    ))
+  )
+    throw Error("long title");
+  const raster = restored.locator('[data-page="1"] img').first();
+  await raster.waitFor({ timeout: 5000 });
+  await restored.getByText("矩形", { exact: true }).click();
+  const pos = await raster.boundingBox();
+  await restored.mouse.move(pos.x + 50, pos.y + 60);
+  await restored.mouse.down();
+  await restored.mouse.move(pos.x + 150, pos.y + 100, { steps: 8 });
+  await restored.mouse.up();
+  await restored.locator("blockquote img").waitFor({ timeout: 4000 });
+  if (await restored.locator("blockquote").innerText())
+    throw Error("invented text");
+  console.log("T02 PASS");
+  restored.setDefaultTimeout(5000);
+  await restored.locator("header").getByText("Projection notes").click();
+  await restored.getByText("分割", { exact: true }).click();
+  await restored.locator('[data-page="1"] img').first().waitFor();
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().startsWith("file:"))
+      .maximize(),
+  );
+  for (let i = 0; i < 100; i++) {
+    if (
+      await app.evaluate(({ webContents }) =>
+        webContents
+          .getAllWebContents()
+          .some(
+            (w) => w.getURL().startsWith("http://127.0.0.1:") && !w.isLoading(),
+          ),
+      )
+    )
+      break;
+    await restored.waitForTimeout(100);
   }
-  const webEval=code=>app.evaluate(({webContents},code)=>webContents.getAllWebContents().find(w=>w.getURL().startsWith('http://127.0.0.1:')).executeJavaScript(code,true),code)
-  await webEval("history.pushState({},'', '/next')")
-  await restored.waitForFunction(()=>document.querySelector('[aria-label=URL]').value.endsWith('/next'))
-  await restored.getByText('戻る',{exact:true}).click()
-  await restored.waitForFunction(()=>!document.querySelector('[aria-label=URL]').value.endsWith('/next'))
-  await restored.getByText('進む',{exact:true}).click()
-  await restored.waitForFunction(()=>document.querySelector('[aria-label=URL]').value.endsWith('/next'))
-  await restored.getByText('再読込').click()
-  await restored.waitForTimeout(600)
-  await restored.getByText('切り抜き').click()
-  const capture=restored.getByAltText("範囲を選択")
-  await capture.waitFor()
-  const xy=await capture.boundingBox()
-  await restored.mouse.move(xy.x+10,xy.y+10);await restored.mouse.down();await restored.mouse.move(xy.x+170,xy.y+90);await restored.mouse.up()
-  await restored.locator('blockquote img').waitFor()
-  console.log('T03 local PASS')
-  await restored.locator("header").getByText("projection.pdf").click()
-  await restored.waitForTimeout(650)
-  await restored.bringToFront()
-  await restored.locator('[data-page="1"]').focus()
-  await restored.keyboard.press('ArrowRight')
-  await restored.keyboard.press('Shift+ArrowRight')
-  await restored.locator('blockquote').waitFor()
-  await restored.keyboard.press('Escape')
-  await restored.locator('aside').waitFor({state:'hidden'})
-  console.log("keyboard PASS")
-  if(process.argv.includes('--outline')){
-    const library=restored.locator('.library')
-    if(!await library.count())await restored.getByText("資料",{exact:true}).click()
-    const chapter=library.locator('[aria-label="章節 1"]')
-    await chapter.waitFor()
-    if(!/Projection/.test(await chapter.inputValue()))throw Error("inferred outline")
-    await chapter.fill('修正済み')
-    await restored.locator('header').getByText('Projection notes').click()
-    await chapter.waitFor()
-    if(await chapter.inputValue()!=='Projection notes')throw Error('web heading')
-    await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[process.cwd()+'/.local/citing.pdf']})})
-    await restored.getByText('＋',{exact:true}).click()
-    await restored.getByText('PDFを開く').click()
-    await chapter.waitFor()
-    if(await chapter.inputValue()!=='References')throw Error('embedded outline')
-    const change=library.locator('[aria-label="関係を変更"]').first()
-    for(const relation of ["図","概念","引用","式"]){
-      await change.selectOption(relation)
-      await library.getByText("↓ "+relation,{exact:false}).first().waitFor()
+  const webEval = (code) =>
+    app.evaluate(
+      ({ webContents }, code) =>
+        webContents
+          .getAllWebContents()
+          .find((w) => w.getURL().startsWith("http://127.0.0.1:"))
+          .executeJavaScript(code, true),
+      code,
+    );
+  await webEval("history.pushState({},'', '/next')");
+  await restored.waitForFunction(() =>
+    document.querySelector("[aria-label=URL]").value.endsWith("/next"),
+  );
+  await restored.getByText("戻る", { exact: true }).click();
+  await restored.waitForFunction(
+    () => !document.querySelector("[aria-label=URL]").value.endsWith("/next"),
+  );
+  await restored.getByText("進む", { exact: true }).click();
+  await restored.waitForFunction(() =>
+    document.querySelector("[aria-label=URL]").value.endsWith("/next"),
+  );
+  await restored.getByText("再読込").click();
+  await restored.waitForTimeout(600);
+  await restored.getByText("切り抜き").click();
+  const capture = restored.getByAltText("範囲を選択");
+  await capture.waitFor();
+  const xy = await capture.boundingBox();
+  await restored.mouse.move(xy.x + 10, xy.y + 10);
+  await restored.mouse.down();
+  await restored.mouse.move(xy.x + 170, xy.y + 90);
+  await restored.mouse.up();
+  await restored.locator("blockquote img").waitFor();
+  console.log("T03 local PASS");
+  await restored.locator("header").getByText("projection.pdf").click();
+  await restored.waitForTimeout(650);
+  await restored.bringToFront();
+  await restored.locator('[data-page="1"]').focus();
+  await restored.keyboard.press("ArrowRight");
+  await restored.keyboard.press("Shift+ArrowRight");
+  await restored.locator("blockquote").waitFor();
+  await restored.keyboard.press("Escape");
+  await restored.locator("aside").waitFor({ state: "hidden" });
+  console.log("keyboard PASS");
+  if (process.argv.includes("--outline")) {
+    const library = restored.locator(".library");
+    if (!(await library.count()))
+      await restored.getByText("資料", { exact: true }).click();
+    const chapter = library.locator('[aria-label="章節 1"]');
+    await chapter.waitFor();
+    if (!/Projection/.test(await chapter.inputValue()))
+      throw Error("inferred outline");
+    await chapter.fill("修正済み");
+    await restored.locator("header").getByText("Projection notes").click();
+    await chapter.waitFor();
+    if ((await chapter.inputValue()) !== "Projection notes")
+      throw Error("web heading");
+    await app.evaluate(({ dialog }) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [process.cwd() + "/.local/citing.pdf"],
+      });
+    });
+    await restored.getByText("＋", { exact: true }).click();
+    await restored.getByText("PDFを開く").click();
+    await chapter.waitFor();
+    if ((await chapter.inputValue()) !== "References")
+      throw Error("embedded outline");
+    const change = library.locator('[aria-label="関係を変更"]').first();
+    for (const relation of ["図", "概念", "引用", "式"]) {
+      await change.selectOption(relation);
+      await library
+        .getByText("↓ " + relation, { exact: false })
+        .first()
+        .waitFor();
     }
-    await library.getByText("未確認").first().click()
-    await library.getByText("確認済み").first().waitFor()
-    await restored.reload()
-    await restored.getByText("資料",{exact:true}).click()
-    await library.locator('button').filter({hasText:"projection.pdf"}).last().click()
-    await chapter.waitFor()
-    if(await chapter.inputValue()!=="修正済み")throw Error('edit lost')
-    await library.getByText(/選択中/).first().waitFor()
-    await library.getByText("解除",{exact:true}).first().click()
-    await library.locator('[aria-label="関係を変更"]').waitFor({state:'detached'})
-    console.log('T11 PASS')
+    await library.getByText("未確認").first().click();
+    await library.getByText("確認済み").first().waitFor();
+    await restored.reload();
+    await restored.getByText("資料", { exact: true }).click();
+    await library
+      .locator("button")
+      .filter({ hasText: "projection.pdf" })
+      .last()
+      .click();
+    await chapter.waitFor();
+    if ((await chapter.inputValue()) !== "修正済み") throw Error("edit lost");
+    await library
+      .getByText(/選択中/)
+      .first()
+      .waitFor();
+    await library.getByText("解除", { exact: true }).first().click();
+    await library
+      .locator('[aria-label="関係を変更"]')
+      .waitFor({ state: "detached" });
+    console.log("T11 PASS");
   }
-  if(process.argv.includes('--public')){
-    await restored.getByText('＋',{exact:true}).click()
-    await restored.locator('[aria-label=URL]').fill('https://github.com/robots.txt')
-    await restored.locator('form button').click()
-    await restored.waitForTimeout(4500)
-    await app.evaluate(({webContents})=>webContents.getAllWebContents().find(w=>w.getURL().startsWith("https://github.com")).executeJavaScript("getSelection().setBaseAndExtent(document.querySelector('pre').firstChild,0,document.querySelector('pre').firstChild,15);dispatchEvent(new MouseEvent('mouseup'))"))
-    await restored.locator('blockquote').waitFor()
-    await restored.getByText("＋",{exact:true}).click()
-    await restored.locator('[aria-label=URL]').fill("focus")
-    if(!await restored.evaluate(()=>document.activeElement.value==="focus"))throw Error("hidden focus")
-    console.log("T03 public PASS")
+  if (process.argv.includes("--public")) {
+    await restored.getByText("＋", { exact: true }).click();
+    await restored
+      .locator("[aria-label=URL]")
+      .fill("https://github.com/robots.txt");
+    await restored.locator("form button").click();
+    await restored.waitForTimeout(4500);
+    await app.evaluate(({ webContents }) =>
+      webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().startsWith("https://github.com"))
+        .executeJavaScript(
+          "getSelection().setBaseAndExtent(document.querySelector('pre').firstChild,0,document.querySelector('pre').firstChild,15);dispatchEvent(new MouseEvent('mouseup'))",
+        ),
+    );
+    await restored.locator("blockquote").waitFor();
+    await restored.getByText("＋", { exact: true }).click();
+    await restored.locator("[aria-label=URL]").fill("focus");
+    if (
+      !(await restored.evaluate(() => document.activeElement.value === "focus"))
+    )
+      throw Error("hidden focus");
+    console.log("T03 public PASS");
   }
   console.log("backup restore PASS");
   console.log(

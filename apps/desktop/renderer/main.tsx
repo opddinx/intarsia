@@ -9,8 +9,8 @@ declare global {
 }
 const api = window.host;
 type Doc = {
-  outline?:{page:number,title:string,level?:number,guess?:boolean}[]
-  rotation?:number;
+  outline?: { page: number; title: string; level?: number; guess?: boolean }[];
+  rotation?: number;
   id: string;
   name: string;
   url?: string;
@@ -25,14 +25,14 @@ type Anchor = {
   page?: number;
   rects?: Record<string, any[]>;
   image?: string;
-  original?:Anchor;
+  original?: Anchor;
 };
 type Note = {
   id: string;
   body: string;
   refs: Anchor[];
-  figure?:{id:string;index:number;controls:(number|boolean)[]};
-  parent?:string;
+  figure?: { id: string; index: number; controls: (number | boolean)[] };
+  parent?: string;
   pinned?: boolean;
   deleted?: boolean;
 };
@@ -75,18 +75,23 @@ function App() {
     );
   }
   async function reveal(a: Anchor) {
-    if(doc?.url!==a.doc.url||!a.doc.url)await open({...a.doc,outline:docs.find(d=>d.id===a.doc.id)?.outline??a.doc.outline});
+    if (doc?.url !== a.doc.url || !a.doc.url)
+      await open({
+        ...a.doc,
+        outline: docs.find((d) => d.id === a.doc.id)?.outline ?? a.doc.outline,
+      });
     A(a);
-    if(active?.refs.some(r=>r.id===a.id))B(active.id);
+    if (active?.refs.some((r) => r.id === a.id)) B(active.id);
     P(true);
     if (a.doc.url) {
-      if (!(await api.reveal(a))) E("位置を選び直してください");else E("");
+      if (!(await api.reveal(a))) E("位置を選び直してください");
+      else E("");
       return;
     }
     let tries = 0;
     const interval = setInterval(() => {
       const el = document.querySelector('[data-page="' + a.page + '"]');
-      if(!el&&a.page)jump.current?.(a.page)
+      if (!el && a.page) jump.current?.(a.page);
       if (++tries > 40 || el) clearInterval(interval);
       if (el) el.scrollIntoView({ block: "center" });
     }, 100);
@@ -145,19 +150,27 @@ function App() {
     V(false);
     C("");
   }
-  async function pinFigure(){
-    if(!active||!fig)return
-    const controls=await api.controls()
-    save({...active,pinned:true,figure:{id:fig.id,index:fig.index,controls}})
+  async function pinFigure() {
+    if (!active || !fig) return;
+    const controls = await api.controls();
+    save({
+      ...active,
+      pinned: true,
+      figure: { id: fig.id, index: fig.index, controls },
+    });
   }
-  useEffect(()=>{
-    const n=initial.find(n=>!n.deleted&&n.pinned&&n.figure)
-    const w=stored.find(w=>w.id===n?.figure?.id)
-    if(n?.figure&&w){
-      B(n.id);P(true);G(w.id)
-      api.preview(w.versions[n.figure.index],w.input,n.figure.controls).catch(()=>E("固定図を停止中"))
+  useEffect(() => {
+    const n = initial.find((n) => !n.deleted && n.pinned && n.figure);
+    const w = stored.find((w) => w.id === n?.figure?.id);
+    if (n?.figure && w) {
+      B(n.id);
+      P(true);
+      G(w.id);
+      api
+        .preview(w.versions[n.figure.index], w.input, n.figure.controls)
+        .catch(() => E("固定図を停止中"));
     }
-  },[])
+  }, []);
   async function generate() {
     Q(true);
     V(false);
@@ -193,30 +206,58 @@ function App() {
     await api.write("edges", next);
     Z(next);
   }
-  const [shot,setShot]=useState(""),[split,setSplit]=useState("")
-  const pdfDoc=docs.find(d=>!d.url)
-  useEffect(()=>()=>{if(split)URL.revokeObjectURL(split)},[split])
-  const currentInit=useRef(false)
-  const jump=useRef<any>(null)
-  function outline(items:any[],key=id){D(ds=>ds.map(d=>d.id===key?{...d,outline:items}:d))}
+  const [shot, setShot] = useState(""),
+    [split, setSplit] = useState("");
+  const pdfDoc = docs.find((d) => !d.url);
+  useEffect(
+    () => () => {
+      if (split) URL.revokeObjectURL(split);
+    },
+    [split],
+  );
+  const currentInit = useRef(false);
+  const jump = useRef<any>(null);
+  function outline(items: any[], key = id) {
+    D((ds) => ds.map((d) => (d.id === key ? { ...d, outline: items } : d)));
+  }
   const area = useRef<HTMLDivElement>(null),
     current = useRef("");
   const doc = docs.find((d) => d.id === id);
   function pick(s: any) {
     if (current.current !== doc?.id) return;
-    E('');A({ ...s, id: crypto.randomUUID(), doc });
+    E("");
+    A({ ...s, id: crypto.randomUUID(), doc });
     P(true);
   }
   function update(d: Doc) {
     D((ds) => [d, ...ds.filter((x) => x.id !== d.id)]);
   }
   async function open(d?: Doc) {
-    setCrop(false);setSplit("");setShot("");current.current = d?.id || "";
+    setCrop(false);
+    setSplit("");
+    setShot("");
+    current.current = d?.id || "";
     I(current.current);
     E("");
     A(null);
-    if(active&&!active.pinned&&active.refs.length&&!active.refs.some(a=>a.doc.id===d?.id))B(notes.find(n=>!n.deleted&&n.refs.some(a=>a.doc.id===d?.id))?.id||"")
-    P(Boolean(active?.pinned||(!currentInit.current&&initial.some(n=>n.pinned&&n.figure&&!n.deleted))));currentInit.current=true;
+    if (
+      active &&
+      !active.pinned &&
+      active.refs.length &&
+      !active.refs.some((a) => a.doc.id === d?.id)
+    )
+      B(
+        notes.find((n) => !n.deleted && n.refs.some((a) => a.doc.id === d?.id))
+          ?.id || "",
+      );
+    P(
+      Boolean(
+        active?.pinned ||
+          (!currentInit.current &&
+            initial.some((n) => n.pinned && n.figure && !n.deleted)),
+      ),
+    );
+    currentInit.current = true;
     S("");
     U(d?.url || "");
     if (!d) return;
@@ -224,7 +265,7 @@ function App() {
     try {
       if (d.url) {
         const name = await api.openWeb(d.url);
-        if(!d.outline)outline(await api.headings(d.url),d.id)
+        if (!d.outline) outline(await api.headings(d.url), d.id);
         if (current.current === d.id)
           D((ds) =>
             ds.map((x) => (x.id === d.id ? { ...x, name: name || d.name } : x)),
@@ -260,10 +301,14 @@ function App() {
   }
   useEffect(() => {
     open(saved?.docs?.find((x: Doc) => x.id === saved.id));
-    if(saved?.selection?.doc.id===saved?.id)A(saved?.selection);
-    api.location((url: string) => {U(url);setShot("");return D((ds) =>
+    if (saved?.selection?.doc.id === saved?.id) A(saved?.selection);
+    api.location((url: string) => {
+      U(url);
+      setShot("");
+      return D((ds) =>
         ds.map((d) => (d.id === current.current && d.url ? { ...d, url } : d)),
-      )});
+      );
+    });
   }, []);
   useEffect(
     () => () => {
@@ -272,14 +317,29 @@ function App() {
     [src],
   );
   useEffect(() => {
-    let timer:number
-    const saveLayout=()=>api.write("layout", { docs,id,offset:area.current?.querySelector('[data-viewport]')?.scrollTop||0,selection:sel?.doc.id===id&&!sel.doc.url?sel:null }).catch(() => E("配置を保存できません"));
-    const node=area.current
-    const scroll=()=>{clearTimeout(timer);timer=window.setTimeout(saveLayout,100)}
-    saveLayout()
-    node?.addEventListener("scroll",scroll,true)
-    return ()=>{clearTimeout(timer);node?.removeEventListener("scroll",scroll,true)}
-  }, [docs, id,sel]);
+    let timer: number;
+    const saveLayout = () =>
+      api
+        .write("layout", {
+          docs,
+          id,
+          offset:
+            area.current?.querySelector("[data-viewport]")?.scrollTop || 0,
+          selection: sel?.doc.id === id && !sel.doc.url ? sel : null,
+        })
+        .catch(() => E("配置を保存できません"));
+    const node = area.current;
+    const scroll = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(saveLayout, 100);
+    };
+    saveLayout();
+    node?.addEventListener("scroll", scroll, true);
+    return () => {
+      clearTimeout(timer);
+      node?.removeEventListener("scroll", scroll, true);
+    };
+  }, [docs, id, sel]);
   useEffect(
     () =>
       api.onSelection((s: any) => {
@@ -297,12 +357,14 @@ function App() {
     ro.observe(node);
     sync();
     return () => ro.disconnect();
-  }, [doc, error, side, panel,shot,split]);
+  }, [doc, error, side, panel, shot, split]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (e.isComposing) return;
       if (e.key === "Escape") {
-        setCrop(false);setShot("");A(null);
+        setCrop(false);
+        setShot("");
+        A(null);
         P(false);
       }
       if (e.ctrlKey || e.metaKey) {
@@ -329,9 +391,16 @@ function App() {
   return (
     <>
       <header>
-        <button aria-expanded={side} onClick={() => L(!side)}>資料</button>
+        <button aria-expanded={side} onClick={() => L(!side)}>
+          資料
+        </button>
         {docs.map((d) => (
-          <button title={d.name} key={d.id} aria-pressed={d.id === id} onClick={() => open(d)}>
+          <button
+            title={d.name}
+            key={d.id}
+            aria-pressed={d.id === id}
+            onClick={() => open(d)}
+          >
             {d.name}
           </button>
         ))}
@@ -349,8 +418,34 @@ function App() {
                 {["戻る", "進む", "再読込"][i]}
               </button>
             ))}
-            <button onClick={async()=>{try{setShot(shot?"":await api.capture(doc.url))}catch{E("取得できません")}}}>{shot?"解除":"切り抜き"}</button>
-            {pdfDoc&&<button onClick={async()=>setSplit(split?"":URL.createObjectURL(new Blob([await api.read(pdfDoc.id)],{type:"application/pdf"})))}>{split?"分割解除":"分割"}</button>}
+            <button
+              onClick={async () => {
+                try {
+                  setShot(shot ? "" : await api.capture(doc.url));
+                } catch {
+                  E("取得できません");
+                }
+              }}
+            >
+              {shot ? "解除" : "切り抜き"}
+            </button>
+            {pdfDoc && (
+              <button
+                onClick={async () =>
+                  setSplit(
+                    split
+                      ? ""
+                      : URL.createObjectURL(
+                          new Blob([await api.read(pdfDoc.id)], {
+                            type: "application/pdf",
+                          }),
+                        ),
+                  )
+                }
+              >
+                {split ? "分割解除" : "分割"}
+              </button>
+            )}
             {address}
             <input
               placeholder="検索"
@@ -365,7 +460,13 @@ function App() {
             <button aria-pressed={crop} onClick={() => setCrop(!crop)}>
               矩形
             </button>
-            <button onClick={()=>update({...doc,rotation:((doc.rotation||0)+1)%4})}>回転</button>
+            <button
+              onClick={() =>
+                update({ ...doc, rotation: ((doc.rotation || 0) + 1) % 4 })
+              }
+            >
+              回転
+            </button>
             {[0.5, 1, 1.5, 2].map((zoom) => (
               <button key={zoom} onClick={() => update({ ...doc, zoom })}>
                 {zoom * 100}%
@@ -380,7 +481,7 @@ function App() {
             </button>
           </>
         ) : null}
-        {error&&<span role="alert">{error}</span>}
+        {error && <span role="alert">{error}</span>}
       </nav>
       <main>
         {side && (
@@ -432,16 +533,74 @@ function App() {
               </button>
               {backup}
             </div>
-            {doc&&<><h3>章節</h3>{doc.outline?.map((o,i)=><div key={i} style={{paddingLeft:8*(o.level||0)}}>
-              <button onClick={()=>doc.url?api.headings(doc.url,o.page-1):jump.current?.(o.page)}>{o.guess?'候補 ':''}{o.page}</button>
-              <input style={{maxWidth:115}} aria-label={'章節 '+(i+1)} value={o.title} onChange={e=>outline(doc.outline!.map((item,k)=>i===k?{...item,title:e.target.value,guess:false}:item))}/>
-              <button aria-label={'章節削除 '+(i+1)} onClick={()=>outline(doc.outline!.filter((_,k)=>i!==k))}>×</button></div>)}
-              <button onClick={()=>outline([...(doc.outline||[]),{page:sel?.page||1,title:sel?.exact?.slice(0,60)||"新しい章"}])}>章を追加</button></>}
+            {doc && (
+              <>
+                <h3>章節</h3>
+                {doc.outline?.map((o, i) => (
+                  <div key={i} style={{ paddingLeft: 8 * (o.level || 0) }}>
+                    <button
+                      onClick={() =>
+                        doc.url
+                          ? api.headings(doc.url, o.page - 1)
+                          : jump.current?.(o.page)
+                      }
+                    >
+                      {o.guess ? "候補 " : ""}
+                      {o.page}
+                    </button>
+                    <input
+                      style={{ maxWidth: 115 }}
+                      aria-label={"章節 " + (i + 1)}
+                      value={o.title}
+                      onChange={(e) =>
+                        outline(
+                          doc.outline!.map((item, k) =>
+                            i === k
+                              ? { ...item, title: e.target.value, guess: false }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                    <button
+                      aria-label={"章節削除 " + (i + 1)}
+                      onClick={() =>
+                        outline(doc.outline!.filter((_, k) => i !== k))
+                      }
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                <button
+                  onClick={() =>
+                    outline([
+                      ...(doc.outline || []),
+                      {
+                        page: sel?.page || 1,
+                        title: sel?.exact?.slice(0, 60) || "新しい章",
+                      },
+                    ])
+                  }
+                >
+                  章を追加
+                </button>
+              </>
+            )}
             <h3>関係図</h3>
             {active && active.refs.length > 1 && (
               <>
                 <select value={label} onChange={(e) => K(e.target.value)}>
-                  {["引用","式","図","概念", "前提", "導出", "支持", "反証"].map((x) => (
+                  {[
+                    "引用",
+                    "式",
+                    "図",
+                    "概念",
+                    "前提",
+                    "導出",
+                    "支持",
+                    "反証",
+                  ].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
                 </select>
@@ -473,8 +632,41 @@ function App() {
                 }}
               >
                 <button onClick={() => reveal(a)}>{a.doc.name}</button>
-                <div>↓ {label}{sel&&[a,b].some(r=>r.doc.id===sel.doc.id&&(r.page===sel.page||r.id===sel.id))&&<small> · 選択中</small>}</div>
-                <select aria-label="関係を変更" value={label} onChange={e=>link(edges.map((x,j)=>i===j?{...x,label:e.target.value,confirmed:false}:x))}>{["引用","式","図","概念","前提","導出","支持","反証"].map(x=><option key={x}>{x}</option>)}</select>
+                <div>
+                  ↓ {label}
+                  {sel &&
+                    [a, b].some(
+                      (r) =>
+                        r.doc.id === sel.doc.id &&
+                        (r.page === sel.page || r.id === sel.id),
+                    ) && <small> · 選択中</small>}
+                </div>
+                <select
+                  aria-label="関係を変更"
+                  value={label}
+                  onChange={(e) =>
+                    link(
+                      edges.map((x, j) =>
+                        i === j
+                          ? { ...x, label: e.target.value, confirmed: false }
+                          : x,
+                      ),
+                    )
+                  }
+                >
+                  {[
+                    "引用",
+                    "式",
+                    "図",
+                    "概念",
+                    "前提",
+                    "導出",
+                    "支持",
+                    "反証",
+                  ].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
                 <button onClick={() => reveal(b)}>{b.doc.name}</button>
                 <button
                   onClick={() =>
@@ -494,20 +686,59 @@ function App() {
             ))}
           </section>
         )}
-        {split&&pdfDoc&&<div className="reader"><HeadlessPdf src={split} rotation={0} zoom={.75} crop={false} select={s=>{A({...s,id:crypto.randomUUID(),doc:pdfDoc});P(true)}}/></div>}
+        {split && pdfDoc && (
+          <div className="reader">
+            <HeadlessPdf
+              src={split}
+              rotation={0}
+              zoom={0.75}
+              crop={false}
+              select={(s) => {
+                A({ ...s, id: crypto.randomUUID(), doc: pdfDoc });
+                P(true);
+              }}
+            />
+          </div>
+        )}
         <div className="reader" ref={area}>
-          {shot&&<img src={shot} draggable={false} alt="範囲を選択" style={{width:"100%",height:"100%",cursor:"crosshair"}} onPointerDown={e=>{
-            const el=e.currentTarget,r=el.getBoundingClientRect(),x=e.clientX-r.x,y=e.clientY-r.y
-            el.setPointerCapture(e.pointerId)
-            el.onpointerup=end=>{
-              const u=Math.min(r.width,Math.max(0,end.clientX-r.x)),v=Math.min(r.height,Math.max(0,end.clientY-r.y))
-              const c=document.createElement("canvas"),sx=el.naturalWidth/r.width,sy=el.naturalHeight/r.height
-              c.width=Math.abs(x-u)*sx;c.height=Math.abs(y-v)*sy
-              if(c.width<2||c.height<2)return
-              c.getContext("2d")!.drawImage(el,Math.min(x,u)*sx,Math.min(y,v)*sy,c.width,c.height,0,0,c.width,c.height)
-              pick({exact:"",url:doc?.url,image:c.toDataURL()});setShot("")
-            }
-          }}/>}
+          {shot && (
+            <img
+              src={shot}
+              draggable={false}
+              alt="範囲を選択"
+              style={{ width: "100%", height: "100%", cursor: "crosshair" }}
+              onPointerDown={(e) => {
+                const el = e.currentTarget,
+                  r = el.getBoundingClientRect(),
+                  x = e.clientX - r.x,
+                  y = e.clientY - r.y;
+                el.setPointerCapture(e.pointerId);
+                el.onpointerup = (end) => {
+                  const u = Math.min(r.width, Math.max(0, end.clientX - r.x)),
+                    v = Math.min(r.height, Math.max(0, end.clientY - r.y));
+                  const c = document.createElement("canvas"),
+                    sx = el.naturalWidth / r.width,
+                    sy = el.naturalHeight / r.height;
+                  c.width = Math.abs(x - u) * sx;
+                  c.height = Math.abs(y - v) * sy;
+                  if (c.width < 2 || c.height < 2) return;
+                  c.getContext("2d")!.drawImage(
+                    el,
+                    Math.min(x, u) * sx,
+                    Math.min(y, v) * sy,
+                    c.width,
+                    c.height,
+                    0,
+                    0,
+                    c.width,
+                    c.height,
+                  );
+                  pick({ exact: "", url: doc?.url, image: c.toDataURL() });
+                  setShot("");
+                };
+              }}
+            />
+          )}
           {!doc ? (
             <div className="empty">
               <button onClick={pdf}>PDFを開く</button>
@@ -515,7 +746,12 @@ function App() {
             </div>
           ) : src ? (
             <HeadlessPdf
-              jump={jump} outline={doc.outline?undefined:items=>outline(items)} restoreY={saved?.id===id?saved?.offset:0} rotation={doc.rotation||0} marks={sel?.doc.id===doc.id?sel.rects:undefined} key={src + doc.zoom+':'+(doc.rotation||0)}
+              jump={jump}
+              outline={doc.outline ? undefined : (items) => outline(items)}
+              restoreY={saved?.id === id ? saved?.offset : 0}
+              rotation={doc.rotation || 0}
+              marks={sel?.doc.id === doc.id ? sel.rects : undefined}
+              key={src + doc.zoom + ":" + (doc.rotation || 0)}
               src={src}
               zoom={doc.zoom}
               crop={crop}
@@ -532,7 +768,12 @@ function App() {
                     key={name}
                     onClick={() => {
                       F(value);
-                      if(sel)R(name==='比較'?[...refs.filter(a=>a.id!==sel.id),sel]:[sel]);
+                      if (sel)
+                        R(
+                          name === "比較"
+                            ? [...refs.filter((a) => a.id !== sel.id), sel]
+                            : [sel],
+                        );
                     }}
                   >
                     {name}
@@ -558,16 +799,55 @@ function App() {
               </button>
               {active && !active.deleted && (
                 <>
-                  {active.figure&&<button onClick={()=>save({...active,figure:undefined,pinned:false})}>図の固定解除</button>}
-                  {active.parent&&<button onClick={()=>document.getElementById(active.parent!)?.scrollIntoView()}>親回答</button>}
+                  {active.figure && (
+                    <button
+                      onClick={() =>
+                        save({ ...active, figure: undefined, pinned: false })
+                      }
+                    >
+                      図の固定解除
+                    </button>
+                  )}
+                  {active.parent && (
+                    <button
+                      onClick={() =>
+                        document
+                          .getElementById(active.parent!)
+                          ?.scrollIntoView()
+                      }
+                    >
+                      親回答
+                    </button>
+                  )}
                   {active.refs.map((a) => (
                     <div key={a.id}>
                       <button onClick={() => reveal(a)}>
                         {a.doc.name} {a.page && "p." + a.page}
                       </button>
-                      {a.exact!==a.doc.name&&<div>{a.exact.slice(0,80)}</div>}
-                      {a.original&&<small style={{display:"block"}}>元の引用　{a.original.exact}</small>}
-                      {a.doc.url&&sel?.doc.url&&sel.id!==a.id&&<button onClick={()=>save({...active,refs:active.refs.map(r=>r.id===a.id?{...sel,original:r.original||r}:r)})}>ここに再接続</button>}
+                      {a.exact !== a.doc.name && (
+                        <div>{a.exact.slice(0, 80)}</div>
+                      )}
+                      {a.original && (
+                        <small style={{ display: "block" }}>
+                          元の引用　{a.original.exact}
+                        </small>
+                      )}
+                      {a.doc.url && sel?.doc.url && sel.id !== a.id && (
+                        <button
+                          onClick={() =>
+                            save({
+                              ...active,
+                              refs: active.refs.map((r) =>
+                                r.id === a.id
+                                  ? { ...sel, original: r.original || r }
+                                  : r,
+                              ),
+                            })
+                          }
+                        >
+                          ここに再接続
+                        </button>
+                      )}
                       {a.image && <img width="160" src={a.image} />}
                     </div>
                   ))}
@@ -611,19 +891,21 @@ function App() {
                 </div>
               ))}
               {turns.map((t) => (
-                <article key={t.id} id={t.id}><strong>{t.prompt}</strong>
+                <article key={t.id} id={t.id}>
+                  <strong>{t.prompt}</strong>
                   {t.refs.map((a: Anchor) => (
                     <button key={a.id} onClick={() => reveal(a)}>
                       {a.doc.name}
                     </button>
                   ))}
-                  <p style={{whiteSpace:"pre-wrap"}}>{t.answer}</p>
+                  <p style={{ whiteSpace: "pre-wrap" }}>{t.answer}</p>
                   <button
-                    onMouseDown={e=>e.preventDefault()}
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() =>
                       save({
                         id: crypto.randomUUID(),
-                        parent:t.id,body: getSelection()?.toString() || t.answer,
+                        parent: t.id,
+                        body: getSelection()?.toString() || t.answer,
                         refs: t.refs,
                       })
                     }
@@ -662,7 +944,8 @@ function App() {
                 <button onClick={send}>Codexに送信</button>
               )}
               <details>
-                <summary>図の作成・変更</summary><small>図からの外部通信・ファイル参照は禁止</small>
+                <summary>図の作成・変更</summary>
+                <small>図からの外部通信・ファイル参照は禁止</small>
                 <fieldset disabled={busy}>
                   {figs.map((x, i) => (
                     <button
@@ -692,7 +975,9 @@ function App() {
                   <button disabled={busy || !prompt} onClick={generate}>
                     {fig ? "この図を変更" : "図を生成"}
                   </button>
-                  {active&&fig&&<button onClick={pinFigure}>図をメモに固定</button>}
+                  {active && fig && (
+                    <button onClick={pinFigure}>図をメモに固定</button>
+                  )}
                   <button onClick={() => api.destroy()}>図を停止</button>
                   <textarea
                     aria-label="ソース"
