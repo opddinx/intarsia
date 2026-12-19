@@ -1,8 +1,9 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {HeadlessPdf} from './HeadlessPdf';
 import {createRoot} from 'react-dom/client';
 import {PDFViewer as Viewer} from '@embedpdf/react-pdf-viewer';
 import wasmUrl from '@embedpdf/pdfium/pdfium.wasm?url';
-const PDFViewer=(props:React.ComponentProps<typeof Viewer>)=><Viewer {...props} config={{...props.config,wasmUrl,worker:false,fontFallback:null,fonts:{ui:null,signature:null}}}/>;
+const PDFViewer=(props:React.ComponentProps<typeof Viewer>)=>location.hash==='#headless'?<HeadlessPdf src={props.config?.src??''}/>:<Viewer {...props} config={{...props.config,wasmUrl,worker:false,fontFallback:null,fonts:{ui:null,signature:null}}}/>;
 import {DockviewReact as Dockview,themeLight} from 'dockview-react';
 const DockviewReact=(props:React.ComponentProps<typeof Dockview>)=><Dockview {...props} theme={themeLight}/>;
 import 'dockview/dist/styles/dockview.css';

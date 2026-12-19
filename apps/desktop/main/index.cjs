@@ -5,7 +5,7 @@ let win, browser;
 const root = path.join(__dirname, '../../../');
 app.whenReady().then(() => {
   win = new BrowserWindow({ width:1440, height:900, title:'Intarsia', webPreferences:{ preload:path.join(__dirname,'../preload/host.cjs'), sandbox:true, contextIsolation:true, nodeIntegration:false }});
-  win.loadFile(path.join(root,'dist/index.html'));
+  win.loadFile(path.join(root,'dist/index.html'),{hash:process.argv.includes('--headless-pdf')?'headless':''});
   win.webContents.setWindowOpenHandler(() => ({action:'deny'}));
   const trusted = e => { if(e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame) throw Error('DENIED'); };
   ipcMain.handle('pdf:open', async e => { trusted(e); const result = await dialog.showOpenDialog(win,{filters:[{name:'PDF',extensions:['pdf']}],properties:['openFile']}); if(result.canceled) return null; const file=result.filePaths[0]; const data=await fs.readFile(file); if(data.length>100*1024*1024) throw Error('PDF exceeds 100 MB'); return {name:path.basename(file),data:new Uint8Array(data)}; });

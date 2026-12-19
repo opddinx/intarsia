@@ -5,7 +5,7 @@ const server=createServer(async(_q,res)=>{res.setHeader('Content-Type','text/htm
 await new Promise(r=>server.on('listening',r));
 let app;
 try{
- app=await electron.launch({args:['.']});const page=await app.firstWindow();
+ app=await electron.launch({args:['.',...process.argv.slice(2)]});const page=await app.firstWindow();
  page.on('console',m=>{if(m.type()==='error')console.log('renderer:',m.text())});
  await page.getByRole('button',{name:'PDFを開く',exact:true}).waitFor();
  await mkdir('docs/evidence',{recursive:true});await page.screenshot({path:'docs/evidence/p0-initial.png'});
@@ -18,8 +18,8 @@ try{
  await page.getByRole('button',{name:'ペインを閉じる'}).click();
  await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[process.cwd()+'/tests/fixtures/projection.pdf']})});
  await page.getByRole('button',{name:'開く',exact:true}).first().click();
- await page.waitForFunction(()=>!!document.querySelector('embedpdf-container'));
+ if(!process.argv.includes('--headless-pdf'))await page.waitForFunction(()=>!!document.querySelector('embedpdf-container'));
  await new Promise(r=>setTimeout(r,3000));
- await page.screenshot({path:'docs/evidence/p0-pdf.png'});
+ await page.screenshot({path:process.argv.includes('--headless-pdf')?'docs/evidence/p0-pdf-headless.png':'docs/evidence/p0-pdf.png'});
  console.log('PASS: Electron launch, native WebContentsView, second J selection, Dockview pane');
 }finally{await app?.close();server.close();}
