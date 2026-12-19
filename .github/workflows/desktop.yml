@@ -5,6 +5,7 @@ permissions:
 jobs:
   desktop:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -18,4 +19,5 @@ jobs:
       - run: npm run typecheck
       - run: node --test tests/quote.test.mjs tests/widget.test.mjs
       - run: npm run build
+      - run: node scripts/recovery.mjs
       - run: node scripts/package.mjs --test
