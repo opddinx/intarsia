@@ -1,3 +1,5 @@
+import {Rotate,RotatePluginPackage} from "@embedpdf/plugin-rotate/react";
+import {transformRect} from "@embedpdf/models";
 import {
   PagePointerProvider,
   GlobalPointerProvider,
@@ -127,11 +129,13 @@ function Crop({
   );
 }
 export function HeadlessPdf({
+  rotation, marks,
   src,
   zoom,
   select,
   crop,
 }: {
+  rotation:number; marks?:Record<number,any[]>;
   crop: boolean;
   src: string;
   zoom: number;
@@ -147,15 +151,15 @@ export function HeadlessPdf({
   const plugins = useMemo(
     () => [
       plugin(DocumentManagerPluginPackage, {
-        initialDocuments: [{ scale: zoom, url: src, documentId: "reader" }],
+        initialDocuments: [{ rotation, scale: zoom, url: src, documentId: "reader" }],
       }),
       plugin(ViewportPluginPackage),
-      plugin(ScrollPluginPackage),
+      plugin(ScrollPluginPackage),plugin(RotatePluginPackage,{defaultRotation:rotation}),
       plugin(RenderPluginPackage),
       plugin(InteractionManagerPluginPackage),
       plugin(SelectionPluginPackage),
     ],
-    [src, zoom],
+    [src, zoom, rotation],
   );
   if (error) return <p role="alert">{error.message}</p>;
   if (!engine) return null;
@@ -194,7 +198,7 @@ export function HeadlessPdf({
                 <Scroller
                   documentId="reader"
                   renderPage={({ pageIndex, width, height }) => (
-                    <PagePointerProvider
+                    <Rotate documentId="reader" pageIndex={pageIndex}><PagePointerProvider
                       data-page={pageIndex + 1}
                       documentId="reader"
                       pageIndex={pageIndex}
@@ -206,6 +210,11 @@ export function HeadlessPdf({
                       }}
                     >
                       <RenderLayer documentId="reader" pageIndex={pageIndex} />
+                      {marks?.[pageIndex]?.map((r,i)=>{
+                        const size={width:(rotation%2?height:width)/zoom,height:(rotation%2?width:height)/zoom}
+                        const box=transformRect(size,r.origin?r:{origin:{x:r.x,y:r.y},size:r},0,zoom)
+                        return <span key={i} data-anchor={i} style={{position:'absolute',pointerEvents:'none',zIndex:5,left:box.origin.x,top:box.origin.y,width:box.size.width,height:box.size.height,background:'#e9b02e55',outline:'1px solid #996600'}}/>
+                      })}
                       {!crop && (
                         <SelectionLayer
                           documentId="reader"
@@ -219,7 +228,7 @@ export function HeadlessPdf({
                           select={select}
                         />
                       )}
-                    </PagePointerProvider>
+                    </PagePointerProvider></Rotate>
                   )}
                 />
               </Viewport>

@@ -20,7 +20,7 @@ try {
       ],
     });
   app = await launch(profile);
-  const page = await app.firstWindow();
+  let page = await app.firstWindow();
   page.on("pageerror", (e) => console.log(e.message));
   page.setDefaultTimeout(5000);
   page.on("console", (m) => {
@@ -72,7 +72,7 @@ try {
   });
   await page.getByText("＋").click();
   await page.getByText("PDFを開く").click();
-  const img = page.locator('[data-page="1"] img').first();
+  let img = page.locator('[data-page="1"] img').first();
   await img.waitFor({ timeout: 5000 });
   const b = await img.boundingBox();
   await page.waitForTimeout(500);
@@ -84,6 +84,40 @@ try {
   await page.locator("blockquote").waitFor({ timeout: 3000 });
   if ((await page.locator("blockquote").innerText()).trim() !== "J")
     throw Error("wrong glyph");
+  async function measure(win){
+    const marker=win.locator('[data-page="1"] [data-anchor]').first()
+    await marker.waitFor({timeout:5000})
+    return marker.evaluate(m=>{const r=m.getBoundingClientRect(),p=m.closest('[data-page]').getBoundingClientRect();return [r.x-p.x,r.y-p.y,r.right-p.x,r.bottom-p.y]})
+  }
+  const base=await measure(page)
+  console.log('J',base)
+  if(base[0]<50||base[2]>59)throw Error('wrong J position')
+  for(const z of [.5,2,1]){
+    await page.getByText(z*100+'%',{exact:true}).click()
+    await page.waitForFunction(z=>Math.abs((document.querySelector('[data-page="1"]')?.clientWidth||0)-612*z)<1,z)
+    const actual=await measure(page)
+    if(actual.some((x,i)=>Math.abs(x-base[i]*z)>2))throw Error('scale '+actual)
+  }
+  for(let i=1;i<=4;i++){
+    await page.getByText('回転',{exact:true}).click()
+    await page.waitForFunction(w=>document.querySelector('[data-page="1"]')?.getBoundingClientRect().width===w,i%2?792:612,{timeout:5000})
+    const [l,t,r,b]=base
+    const expected=[[l,t,r,b],[792-b,l,792-t,r],[612-r,792-b,612-l,792-t],[t,612-r,b,612-l]][i%4]
+    const actual=await measure(page)
+    if(actual.some((x,j)=>Math.abs(x-expected[j])>2))throw Error('rotation '+actual)
+  }
+  await page.getByText("ペインを閉じる").click()
+  await app.close()
+  app=await launch(profile)
+  page=await app.firstWindow()
+  page.setDefaultTimeout(5000)
+  img=page.locator('[data-page="1"] img').first()
+  await img.waitFor()
+  const reopened=await measure(page)
+  if(reopened.some((x,i)=>Math.abs(x-base[i])>2))throw Error('restart')
+  console.log('T01 PASS',reopened)
+  await page.getByText('メモ',{exact:true}).click()
+  await page.getByText('検証用メモ',{exact:true}).first().click()
   await page.getByText("矩形", { exact: true }).click();
   const rect = await img.boundingBox();
   await page.mouse.move(rect.x + 37, rect.y + 53);
@@ -189,6 +223,7 @@ try {
     .locator('[data-page="1"] img')
     .first()
     .waitFor({ timeout: 10000 });
+  console.log('restored rect',await measure(restored))
   await restored.getByText("資料", { exact: true }).click();
   await restored.getByText("確認済み").waitFor();
   if (process.argv.includes("--figure")) {

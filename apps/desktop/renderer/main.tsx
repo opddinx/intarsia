@@ -9,6 +9,7 @@ declare global {
 }
 const api = window.host;
 type Doc = {
+  rotation?:number;
   id: string;
   name: string;
   url?: string;
@@ -232,6 +233,7 @@ function App() {
   }
   useEffect(() => {
     open(saved?.docs?.find((x: Doc) => x.id === saved.id));
+    if(saved?.selection?.doc.id===saved?.id)A(saved?.selection);
     api.location((url: string) =>
       D((ds) =>
         ds.map((d) => (d.id === current.current && d.url ? { ...d, url } : d)),
@@ -245,8 +247,8 @@ function App() {
     [src],
   );
   useEffect(() => {
-    api.write("layout", { docs, id }).catch(() => E("配置を保存できません"));
-  }, [docs, id]);
+    api.write("layout", { docs, id, selection:sel?.doc.id===id&&!sel.doc.url?sel:null }).catch(() => E("配置を保存できません"));
+  }, [docs, id,sel]);
   useEffect(
     () =>
       api.onSelection((s: any) => {
@@ -330,6 +332,7 @@ function App() {
             <button aria-pressed={crop} onClick={() => setCrop(!crop)}>
               矩形
             </button>
+            <button onClick={()=>update({...doc,rotation:((doc.rotation||0)+1)%4})}>回転</button>
             {[0.5, 1, 1.5, 2].map((zoom) => (
               <button key={zoom} onClick={() => update({ ...doc, zoom })}>
                 {zoom * 100}%
@@ -460,7 +463,7 @@ function App() {
             </div>
           ) : src ? (
             <HeadlessPdf
-              key={src + doc.zoom}
+              rotation={doc.rotation||0} marks={sel?.doc.id===doc.id?sel.rects:undefined} key={src + doc.zoom+':'+(doc.rotation||0)}
               src={src}
               zoom={doc.zoom}
               crop={crop}
