@@ -9,6 +9,8 @@ const saved=await api.read('layout')
 type Anchor={id:string,doc:Doc,exact:string,page?:number,rects?:Record<string,any[]>,image?:string}
 type Note={id:string,body:string,refs:Anchor[],pinned?:boolean,deleted?:boolean}
 const initial:Note[]=await api.read('notes')||[]
+type Figure={id:string,versions:string[],index:number,input:string}
+const stored:Figure[]=await api.read('widgets')||[]
 const prior=await api.read('turns')||[]
 const actions={'訳す':'選択範囲だけを日本語訳。前置き不要','短く':'100字以内で要約','補足':'前提知識と原文を区別して説明','導出':'仮定と途中式を示して導出','比較':'添付順に比較','図解':'図解して','質問':''}
 function App(){
@@ -36,6 +38,23 @@ function App(){
  const next=[{id:crypto.randomUUID(),refs:snapshot,prompt,answer},...turns]
  await api.write('turns',next);H(next)
  }catch{E('応答を取得できません。接続を確認して再送してください')}finally{Q(false)}
+ }
+ const [figs,W]=useState(stored),[fid,G]=useState(stored[0]?.id),[source,C]=useState(''),[valid,V]=useState(false)
+ const fig=figs.find(x=>x.id===fid),code=fig?.versions[fig.index]||''
+ async function stage(js:string,input=fig?.input||sel?.exact||''){
+ V(false)
+ try{await api.preview(js,input);V(true)}catch{E('図を開けません。構文または起動モードを確認してください')}
+ }
+ async function persist(item:Figure){
+ const next=[item,...figs.filter(x=>x.id!==item.id)]
+ await api.write('widgets',next);W(next);G(item.id);V(false);C('')
+ }
+ async function generate(){
+ Q(true);V(false);E('')
+ try{
+ const js=(await api.ask('Return ONLY plain JavaScript for a compact interactive browser GUI using document.body, SVG and sliders. No imports, tools, files, network or markdown. window.selectionText contains the selected excerpt. '+prompt+'\nExcerpt: '+(sel?.exact||'')+'\nPrevious JS: '+code,sel?.image?[sel.image.split(',')[1]]:[])).replace(/^```[^\n]*\n/,'').replace(/```\s*$/,'')
+ C(js);await stage(js)
+ }catch{E('生成失敗。再送してください')}finally{Q(false)}
  }
  const area=useRef<HTMLDivElement>(null),current=useRef('')
  const doc=docs.find(d=>d.id===id)
@@ -77,6 +96,17 @@ function App(){
  {refs.map((a,i)=><div key={i}>{i+1}. {a.exact}{a.image&&<img width="160" src={a.image}/>}<button onClick={()=>R(refs.filter((_,j)=>i!==j))}>外す</button></div>)}
  <textarea aria-label="指示" placeholder="質問や変更内容" value={prompt} onChange={e=>F(e.target.value)} onKeyDown={e=>{if(!e.nativeEvent.isComposing&&e.key==='Enter'&&(e.ctrlKey||e.metaKey))send()}}/>
  {busy?<button onClick={()=>api.stop()}>停止</button>:<button onClick={send}>Codexに送信</button>}
- </section></aside>}</main></>
+<details><summary>図の作成・変更</summary>
+ {figs.map((x,i)=><button key={x.id} onClick={()=>{G(x.id);C('');V(false);stage(x.versions[x.index],x.input)}}>図 {i+1}</button>)}
+ <button onClick={()=>{G('');C('');V(false)}}>新規</button>
+ <p>送信対象　指示、選択中の抜粋{code?'、現行ソース':''}</p>
+ <button disabled={busy||!prompt} onClick={generate}>{fig?'この図を変更':'図を生成'}</button>
+ <button onClick={()=>api.destroy()}>図を停止</button>
+ <textarea aria-label="ソース" value={source||code} onChange={e=>{C(e.target.value);V(false)}}/>
+ <button onClick={()=>stage(source||code)}>仮表示</button>
+ <button disabled={!valid||!source} onClick={()=>persist({id:fid||crypto.randomUUID(),input:fig?.input||sel?.exact||'',versions:[...(fig?.versions||[]),source],index:fig?.versions.length||0})}>適用</button>
+ {fig&&<><button onClick={()=>{C('');stage(code)}}>戻す</button><button disabled={!sel} onClick={()=>persist({...structuredClone(fig),id:crypto.randomUUID(),input:sel.exact})}>選択に複製</button>
+ {fig.versions.map((v,index)=><button key={index} onClick={()=>{persist({...fig,index});stage(v)}}>版 {index+1}</button>)}</>}
+ </details></section></aside>}</main></>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

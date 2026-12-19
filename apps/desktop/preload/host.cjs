@@ -1,6 +1,7 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('host',{
  reveal:a=>ipcRenderer.invoke('reveal',a),
+ preview:(s,i)=>ipcRenderer.invoke('preview',s,i),destroy:()=>ipcRenderer.send('destroy'),
  ask:(text,images)=>ipcRenderer.invoke('ask',text,images),stop:()=>ipcRenderer.send('stop'),
  read:id=>ipcRenderer.invoke('read',id),write:(id,v)=>ipcRenderer.invoke('write',id,JSON.stringify(v)),
  location:fn=>ipcRenderer.on('location',(_,url)=>fn(url)),

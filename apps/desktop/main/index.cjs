@@ -19,6 +19,32 @@ app.whenReady().then(() => {
     if(!['layout','notes','turns','widgets','edges'].includes(id)||typeof value!=='string'||value.length>32000000)throw Error('保存サイズ超過')
     db.prepare('INSERT OR REPLACE INTO records VALUES(?,?)').run(id,value)
   })
+  let preview
+  function destroy(){if(preview&&!preview.isDestroyed())preview.destroy()}
+  ipcMain.on('destroy',e=>{trusted(e);destroy()})
+  ipcMain.handle('preview',async(e,source,input)=>{
+    trusted(e)
+    if(process.argv.includes('--safe-mode'))throw Error('拡張停止中')
+    const {WidgetHistory,isolatedHtml}=await import('../../../packages/widgets/revisions.mjs')
+    await new WidgetHistory().stage(source)
+    const partition=session.fromPartition('isolated-figure')
+    partition.setPermissionRequestHandler((_w,_p,cb)=>cb(false))
+    partition.setPermissionCheckHandler(()=>false)
+    partition.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith('data:')}))
+    partition.removeAllListeners('will-download')
+    partition.on('will-download',e=>e.preventDefault())
+    destroy()
+    const w=preview=new BrowserWindow({parent:win,width:900,height:800,title:'図',webPreferences:{session:partition,sandbox:true,contextIsolation:true,nodeIntegration:false,disableDialogs:true}})
+    w.setMenu(null)
+    const wc=w.webContents
+    wc.setWindowOpenHandler(()=>({action:'deny'}))
+    wc.on('will-navigate',e=>e.preventDefault())
+    wc.on('will-frame-navigate',e=>e.preventDefault())
+    w.on('unresponsive',()=>w.destroy())
+    const html=isolatedHtml('window.selectionText='+JSON.stringify(input)+';\n'+source)
+    const wrapper='<style>body{margin:0}iframe{border:none;width:100%;height:100%}</style><iframe sandbox="allow-scripts" srcdoc="'+html.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"></iframe>'
+    void w.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(wrapper)).catch(()=>{})
+  })
   let task
   ipcMain.handle('ask',async(e,text,images)=>{
     trusted(e)

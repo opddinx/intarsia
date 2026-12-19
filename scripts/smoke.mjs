@@ -34,6 +34,30 @@ try{
  await page.mouse.move(b.x+51,b.y+132);await page.mouse.down();await page.mouse.move(b.x+57,b.y+132,{steps:8});await page.mouse.up()
  await page.screenshot({path:'.local/check.png'});await page.locator('blockquote').waitFor({timeout:3000})
  if((await page.locator('blockquote').innerText()).trim()!=='J')throw Error('wrong glyph')
+ if(process.argv.includes('--figure')){
+ await page.locator('summary').click()
+ const button=name=>page.getByRole('button',{name,exact:true})
+ const show=async name=>{
+ const event=app.waitForEvent('window',{timeout:180000})
+ await button(name).click()
+ const w=await event
+ await w.frameLocator('iframe').locator('input[type=range]').first().waitFor({timeout:8000})
+ return w
+ }
+ for(const [i,p] of ['Show projection ellipse SVG with z slider from 1 to 10 default 4, f=800, show sigmaX=f*.2/z and sigmaY=f*.1/z. Under 1200 chars.', 'Add a reset button labelled Reset and keep slider. Under 1400 chars.'].entries()){
+ await page.locator('[aria-label=指示]').fill(p)
+ const w=await show(i?'この図を変更':'図を生成')
+ if(i)await w.frameLocator('iframe').getByText('Reset',{exact:true}).waitFor()
+ await w.screenshot({path:'docs/evidence/live'+i+'.png'})
+ await button('適用').click()
+ await button('版 '+(i+1)).waitFor()
+ }
+ await show('版 1')
+ await button('選択に複製').click()
+ await button('図 2').waitFor()
+ await show('図 1')
+ console.log('live generation change rollback clone PASS')
+ }
  await page.getByText('選択を追加').click()
  await page.getByText('保存済み').waitFor()
  await page.reload()
