@@ -14,8 +14,14 @@ try{
  await page.locator('form button').click();
  for(let i=0;i<50;i++){if(await app.evaluate(({webContents})=>webContents.getAllWebContents().some(w=>w.getURL().startsWith('http://127.0.0.1:'))))break;await new Promise(r=>setTimeout(r,100));}
  await app.evaluate(async({webContents})=>{const w=webContents.getAllWebContents().find(w=>w.getURL().startsWith('http://127.0.0.1:'));if(!w)throw Error('Missing native view');await w.executeJavaScript(`(()=>{const text=document.querySelector('p').firstChild;const range=document.createRange();range.setStart(text,2);range.setEnd(text,3);getSelection().removeAllRanges();getSelection().addRange(range);dispatchEvent(new MouseEvent('mouseup'));})()`)});
+ if(process.argv.includes('--live')){
+ await page.getByText('訳す').click()
+ await page.getByText('Codexに送信').click()
+ await page.locator('article').waitFor({timeout:45000})
+ console.log('ACP',await page.locator('article p').innerText())
+ }
  await page.getByText('新規メモ').click()
- await page.locator('textarea').fill('検証用メモ')
+ await page.locator('textarea[aria-label=メモ]').fill('検証用メモ')
  await page.getByText('保存済み').waitFor()
  await page.screenshot({path:'.local/p1-web-selection.png'});
  await page.getByRole('button',{name:'ペインを閉じる'}).click();
@@ -33,7 +39,7 @@ try{
  await page.reload()
  await page.getByText('メモ',{exact:true}).click()
  await page.getByText('検証用メモ',{exact:true}).first().click()
- if(await page.locator('textarea').inputValue()!=='検証用メモ')throw Error('restore')
+ if(await page.locator('textarea[aria-label=メモ]').inputValue()!=='検証用メモ')throw Error('restore')
  await page.screenshot({path:process.argv.includes('--headless-pdf')?'.local/p1-pdf-headless.png':'.local/p1-pdf.png'});
  console.log('PASS: Electron launch, native WebContentsView, second J selection, PDF drag and note reload');
 }finally{await app?.close();server.close();}

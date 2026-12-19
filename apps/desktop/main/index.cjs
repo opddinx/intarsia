@@ -19,6 +19,22 @@ app.whenReady().then(() => {
     if(!['layout','notes','turns','widgets','edges'].includes(id)||typeof value!=='string'||value.length>32000000)throw Error('保存サイズ超過')
     db.prepare('INSERT OR REPLACE INTO records VALUES(?,?)').run(id,value)
   })
+  let task
+  ipcMain.handle('ask',async(e,text,images)=>{
+    trusted(e)
+    if(task||typeof text!=='string'||text.length>150000||!Array.isArray(images)||images.length>4||images.some(x=>typeof x!=='string'||x.length>4000000))throw Error('送信できません')
+    const ticket=task={cancelled:false}
+    try{
+      const {connectAgent}=await import('../../../packages/agent/client.mjs')
+      const agent=ticket.agent=await connectAgent(path.join(dir,'proposals'))
+      if(ticket.cancelled)throw Error('停止しました')
+      if(images.length&&!agent.capabilities.agentCapabilities.promptCapabilities.image)throw Error('画像非対応')
+      return await agent.prompt(text,images)
+    }finally{ticket.agent?.close();task=null}
+  })
+  function stop(){if(task){task.cancelled=true;task.agent?.cancel().catch(()=>{});task.agent?.close()}}
+  ipcMain.on('stop',e=>{trusted(e);stop()})
+  win.on('closed',()=>{stop();browser?.webContents.close()})
   win.loadFile(path.join(root,'dist/index.html'),{hash:process.argv.includes('--headless-pdf')?'headless':''});
   win.webContents.setWindowOpenHandler(() => ({action:'deny'}));
   const trusted = e => { if(e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame) throw Error('DENIED'); };
