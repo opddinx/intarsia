@@ -13,7 +13,7 @@ npm run build
 npm start
 ```
 
-型検査は `npm run typecheck`、統合試験は `npm test`。WindowsとmacOS向けの未署名フォルダーを作るには各OSで `node scripts/package.mjs --test` を実行します。.local 以下に出力し、その実行ファイルで統合試験を行います。macOSは未検証です。
+型検査は `npm run typecheck`、統合試験は `npm test`。WindowsとmacOS向けの未署名フォルダーを作るには各OSで `node scripts/package.mjs --test` を実行します。.local 以下に出力し、その実行ファイルで統合試験を行います。両OSでCIの起動試験を実行しています。実Codexの検証環境はWindowsです。
 
 既存のCodexログインがある環境で `node scripts/smoke.mjs --live` と `node scripts/smoke.mjs --figure` を実行すると試験用抜粋と式画像を実際に送信します。後者は証跡画像を更新します。図の変更時はソースも送信します。ACPには読み取り専用を指定して権限要求を拒否します。外部プロセスのファイルアクセス全般を遮断した保証はありません。機密資料での使用は避けてください。
 
@@ -22,6 +22,8 @@ npm start
 Electron の userData（通常 Windows は %APPDATA%/intarsia、macOS は ~/Library/Application Support/intarsia）に reader.sqlite とPDFのコピーを保存します。「資料」の「バックアップと書き出し」で新しいフォルダーにDB、PDF、records.json、notes.mdを保存します。削除を取り消せるメモや図のコードも含むため非公開で保管してください。
 
 終了後、自分のバックアップフォルダーを別の場所にコピーし、`npm start -- --user-data-dir="コピー先の絶対パス" --safe-mode` で開いてください。拡張停止中は図の実行を拒否します。復旧後も同じパスを指定し、図を再開するときは --safe-mode を外します。Webサイトの認証状態は復元しません。
+
+配置だけを初期化するには `npm start -- --reset-layout` を使用します。前の配置はDB内に隔離され、メモと図は保持されます。既存のデータベースは起動時にバージョン2へ更新されます。固定図は通常起動時に自動で再表示されるため、信頼できる自分のバックアップだけを使用してください。
 
 ## 初版の目標
 

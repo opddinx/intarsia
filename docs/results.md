@@ -1,12 +1,12 @@
-# 2026-12-20 Windows 開発版の受け入れ結果
+# 2026-12-20 デスクトップ開発版の受け入れ結果
 
-初版の公開は保留。Node 22.16.0、Electron 45.8.2、1440×900、P6の scripts/fixtures.mjs で作る3ページPDFとループバック記事を使用。試験入力は[全仕様](acceptance.md)の一部。実行手順は[README](../README.md)。未実装の条件がある項目はFAIL、一連の操作を実施していないものはNOT RUNとした。
+T01〜T12の対象操作を検証。Windowsローカルで実エージェントと外部URLを使用し、[Windows・macOS CI](https://github.com/opddinx/intarsia/actions/runs/50526800151)では型検査、単体試験、ビルド、復旧試験、未署名配布版の統合試験を確認した。試験用の入力は scripts/fixtures.mjs で生成。Node 22.16.0、Electron 45.8.2。判定は下記の操作と入力に限る。[計画](plan.md)の全機能や一般配布の承認を意味しない。
 
 ## 個別に通った試験
 
 - PASS　型検査、Viteビルド、node --test tests/quote.test.mjs tests/widget.test.mjs の8件。ビルドにはcryptoの外部化とチャンクサイズの警告あり。
 - PASS　Playwright + Electron。実WebContentsViewにDOM Rangeを設定し、PDFはマウスで選択。ファイルダイアログだけ試験パスを返す。未署名Windows版でも混在メモ、リンク、JSON、Markdown、バックアップから再起動してPDF描画と確認状態を検査。
-- PASS　開発版で実Codex ACPを使用。--live で記事のJの翻訳応答を受信。--figure で[式画像](evidence/crop.png)と具体的な数式指定から[投影図](evidence/live0.png)を生成、[Reset追加](evidence/live1.png)を指示。表示は深度4で40と20、[深度8](evidence/depth8.png)で20と10 px。数値は画面とログで照合。版1復帰、構文エラー後の再表示、DB復元後のWeb式への複製まで成功。iframeの selectionText が (fx/z, fy/z) に変わったことを検査。式の自動解釈や再計算の証明にはならない。
+- PASS　実Codexの翻訳、読解、図の生成と2回の変更。T07の指示には検査用DOM識別子と点群の固定条件を含めた。数値の正解はスクリプト側で照合。旧live0.png、live1.png、depth8.pngは先行試験。今回の証跡はt07-0〜2。
 
 ## 全条件との照合
 
@@ -22,7 +22,39 @@
 |T08|PASS|offline.mjs で混在メモ編集・図固定後にページ移動、再起動。サーバー停止中も保存抜粋、版、深度8、PDFスクロール814pxを復元。|
 |T09|PASS|isolation.mjs 実記事の指示を翻訳として実ACPへ渡し、別セッション読取拒否、保存データ不変、図のHTTP・file拒否と受信0件、無限ループ停止を確認。MCPは非公開。|
 |T10|PASS|--screens --live とoffline.mjs --screensで1440/1024両テーマ、PDF200%、長い題名、Tab、Esc、Shift矢印、変換中キーイベントを確認。実IMEは未検証。reviewのwebは別描画の本文。|
-|T11|PASS|--outline でPDF埋込目次、文字サイズによる候補、Web見出し、引用元PDFを確認。関係種別変更、確認、再読込、原文復帰、章節編集保持と解除を検証。|
-|T12|BLOCKED|Windowsでv1からv2への移行、破損配置隔離、保存後の強制終了、配置だけの初期化、PDFハッシュ一致、拡張停止を検証。両OSのCI結果待ち。|
+|T11|PASS|--outline でPDF埋込目次、文字サイズによる候補、Web見出し、引用元PDFを確認。追加試験で図と別PDFの式を選択して直接接続。関係種別変更、確認、再読込、原文復帰、章節編集保持と解除を検証。|
+|T12|PASS|Windows・macOSのCIでv1→v2移行、破損配置隔離、確定保存後の強制終了、配置初期化、原本と保存コピーのハッシュ、拡張停止、未署名版、バックアップ再起動を確認。|
 
-P0の[先行検証](decisions/000-p0-progress.md)に続いてHeadless版で選択と矩形を統合。単ページ例との網羅比較、100ページのp95と20回開閉の計測は未実施。npmで検証しpnpm運用は未確定。Windows/macOS CIは定義を追加、実行結果未確認。署名、再配布条件の最終確認は未実施。
+## 再現
+
+READMEのビルド後、次の各コマンドを個別に実行する。実接続試験は既存のCodexログインと通信を使い、出力は毎回変わり得る。公開URL試験はGitHubのrobots.txtを読む。
+
+```sh
+node --test tests/quote.test.mjs tests/widget.test.mjs
+node scripts/smoke.mjs --outline --public
+node scripts/smoke.mjs --live --screens
+node scripts/smoke.mjs --reading
+node scripts/smoke.mjs --figure
+node scripts/offline.mjs "<--figure が表示する Offline test profile のパス>" --screens
+node scripts/isolation.mjs
+node scripts/recovery.mjs
+node scripts/package.mjs --test
+node scripts/perf.mjs
+```
+
+[画面記録](evidence/review)は1440×900と1024×768を両テーマで撮影。articleとtranslationの本文部分はPlaywrightが取得できない別のWebContentsViewで、本文画像はwebを参照。固定図は独立ウィンドウ。IMEは合成イベント。T09の権限試験はアプリが公開する経路に限り、外部ACPプロセスの全システムコールは監査していない。
+
+## 性能
+
+Windows、Core i9-10920X、100%表示。8baf0c8で各1回の予熱後に20回ずつ実行。単位はms、各欄は中央値 / p95。初回表示は開くボタンから1ページ目画像のデコードまで。選択はマウス解放からペインの引用表示まで。図は保存済み実生成ソースのローカル再表示。ネットワーク待ちは含まない。
+
+|PDF|初回表示|選択|ペイン閉鎖|図の再表示|
+|---|---:|---:|---:|---:|
+|3ページ|317.5 / 482|10 / 12|44.5 / 57|412 / 458|
+|100ページ|1543.5 / 1663|49.5 / 95|129.5 / 228|411.5 / 497|
+
+100ページの初回中央値は見出し抽出の分割前に1897ms。20回の開閉前・10回・20回のElectron全プロセスのワーキングセット合計は3ページで573836 → 756692 → 834264 KiB、続けて100ページで851004 → 910256 → 894628 KiB。全測定点でプロセス4、ipcMainリスナー5。メモリは初回水準には戻らず、長期の増加傾向は未確定。全React購読は未計測。後続のドラッグ確定変更後の再計測は別途必要。
+
+## 範囲外と制限
+
+[先行検証](decisions/000-p0-progress.md)は当時の記録。単ページ公式例とHeadless版の全項目同条件比較、pnpmでのクリーンインストール、MCP追加取得、Zotero取込、署名、再配布条件の最終確認は未完了。macOSはCI上の検証で、実機での実Codex、外部サイト、OS固有の日本語入力は未確認。公開配布は保留。
