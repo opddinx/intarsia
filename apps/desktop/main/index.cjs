@@ -37,6 +37,7 @@ app.whenReady().then(() => {
     if (typeof id !== "string") throw Error("DENIED");
     if (/^[a-f0-9]{64}$/.test(id))
       return new Uint8Array(await fs.readFile(path.join(dir, id + ".pdf")));
+    if(!["layout","notes","turns","widgets","edges"].includes(id))throw Error("権限外の資料またはセッション")
     return JSON.parse(
       db.prepare("SELECT value FROM records WHERE id=?").get(id)?.value ??
         "null",
@@ -141,7 +142,7 @@ app.whenReady().then(() => {
     wc.setWindowOpenHandler(() => ({ action: "deny" }));
     wc.on("will-navigate", (e) => e.preventDefault());
     wc.on("will-frame-navigate", (e) => e.preventDefault());
-    w.on("unresponsive", () => w.destroy());
+    w.on("unresponsive", () => {if(!w.isDestroyed())w.destroy()});
     const html = isolatedHtml(
       "window.selectionText=" + JSON.stringify(input) + ";\n" + source+"\n;queueMicrotask(()=>{const values="+JSON.stringify(controls)+";document.querySelectorAll('input[type=range],input[type=checkbox]').forEach((el,i)=>{if(i>=values.length)return;if(el.type==='range')el.value=values[i];else el.checked=values[i];for(const type of ['input','change'])el.dispatchEvent(new Event(type,{bubbles:true}))})})",
     );

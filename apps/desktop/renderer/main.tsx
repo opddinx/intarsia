@@ -651,7 +651,7 @@ function App() {
                 <button onClick={send}>Codexに送信</button>
               )}
               <details>
-                <summary>図の作成・変更</summary>
+                <summary>図の作成・変更</summary><small>図からの外部通信・ファイル参照は禁止</small>
                 <fieldset disabled={busy}>
                   {figs.map((x, i) => (
                     <button
