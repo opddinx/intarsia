@@ -5,6 +5,7 @@ await mkdir('docs/evidence',{recursive:true});
 const history=new WidgetHistory();
 const app=await electron.launch({args:['.']});
 try{
+await app.firstWindow();
 const opened=app.waitForEvent('window');
 await app.evaluate(async({BrowserWindow})=>{const w=new BrowserWindow({width:1200,height:900,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});await w.loadURL('data:text/html,<title>Widget isolation probe</title>')});
 const page=await opened;
@@ -14,7 +15,7 @@ page.on('pageerror',e=>console.log('pageerror:',e.message));
 await page.setContent('<main><iframe title="Generated GUI" sandbox="allow-scripts" style="width:900px;height:750px;border:0"></iframe></main>');
 const count=Number(process.argv[2]??3);
 for(let index=1;index<=count;index++){
- const source=await readFile(`.local/widget-probe/revision-${index}.js`,'utf8');await history.stage(source);history.apply();
+ const source=await readFile(`.local/widget-probe/revision-${index}.js`,'utf8');if(!source.trim()||history.active?.source===source)throw Error('Empty or unchanged');await history.stage(source);history.apply();
  await page.locator('iframe').evaluate((frame,html)=>frame.srcdoc=html,isolatedHtml(source));
  const frame=page.frameLocator('iframe');await frame.locator('input[type=range]').first().waitFor();
  await page.screenshot({path:`docs/evidence/widget-revision-${index}.png`});
@@ -27,8 +28,11 @@ for(let index=1;index<=count;index++){
 }
 try{await history.stage('const =')}catch{}if(history.current!==count-1)throw Error('Failed build replaced active revision');
 history.revert(0);const reused=history.clone();reused.state.depth=8;history.state.depth=4;
+await page.locator('iframe').evaluate(frame=>frame.remove());
+await page.setContent('<iframe sandbox="allow-scripts"></iframe>');
 await page.locator('iframe').evaluate((frame,html)=>frame.srcdoc=html,isolatedHtml(reused.active.source));
 await page.frameLocator('iframe').locator('input[type=range]').first().waitFor();
-console.log('PASS: first revision reopened offline in a reused instance');
+await page.waitForFunction(()=>true);
+console.log('Re-render requested from local source, network status unverified');
 await writeFile('.local/widget-probe/result.json',JSON.stringify({revisions:count,render:true,slider:true,isolation:true,reopen:true,productIntegration:false},null,2));
 }finally{await app.close()}
