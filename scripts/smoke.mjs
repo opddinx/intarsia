@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { _electron as electron } from "@playwright/test";
 import { createServer } from "node:http";
-import { readFile, mkdir, readdir } from "node:fs/promises";
+import { readFile, mkdir, readdir, writeFile } from "node:fs/promises";
 const server = createServer(async (_q, res) => {
   res.setHeader("Content-Type", "text/html");
   res.end(await readFile("tests/fixtures/article.html"));
@@ -131,6 +131,46 @@ try {
   const reopened=await measure(page)
   if(reopened.some((x,i)=>Math.abs(x-base[i])>2))throw Error('restart')
   console.log('T01 PASS',reopened)
+  if(process.argv.includes('--reading')){
+    const click=name=>page.getByRole('button',{name,exact:true}).first().click()
+    const send=async()=>click('Codexに送信')
+    const input=page.locator('[aria-label=指示]')
+    const turns=()=>page.evaluate(()=>window.host.read('turns'))
+    const wait=async n=>{await page.locator('article').nth(n-1).waitFor({timeout:90000});return (await turns())[0]}
+    await click('メモ');await click('添付');await input.fill('これを説明して。1文で');await send()
+    await page.locator('header').getByText('Projection notes').click()
+    await page.waitForTimeout(500)
+    await app.evaluate(({webContents})=>webContents.getAllWebContents().find(w=>w.getURL().startsWith('http://127.0.0.1:')).executeJavaScript("getSelection().selectAllChildren(document.querySelector('p'));dispatchEvent(new MouseEvent('mouseup'))"))
+    await page.locator('blockquote').getByText(/projects/).waitFor()
+    const a=await wait(1)
+    if(a.refs.length!==1||a.refs[0].doc.url||a.refs[0].exact!=='J')throw Error('late')
+    await click('添付');await click('添付');await page.getByText('外す').last().click()
+    await input.fill('2つの抜粋を1文で比較');await send()
+    const b=await wait(2)
+    if(b.refs.length!==2||!b.refs[1].doc.url)throw Error('attachments')
+    await send();await click('停止');await page.getByText('Codexに送信').waitFor({timeout:25000})
+    if((await turns()).length!==2)throw Error('stop')
+    console.log('T05 PASS')
+    let count=2
+    for(const action of ['訳す','短く','補足','導出','図解','比較','質問']){
+      await click(action)
+      if(action==='質問')await input.fill('zの意味を一文で')
+      await send()
+      const t=await wait(++count)
+      console.log(action,t.answer.slice(0,500))
+      if(!t.refs[0].exact.includes('projects')||action==='短く'&&t.answer.trim().length>100)throw Error('scope')
+    }
+    const p=page.locator('article p').first()
+    await p.evaluate(el=>getSelection().setBaseAndExtent(el.firstChild,0,el.firstChild,4))
+    await click('回答を保存')
+    const memo=page.locator('[aria-label=メモ]')
+    if((await memo.inputValue()).length!==4)throw Error('partial')
+    await memo.fill('編集済み');await click('親回答')
+    await page.locator('article').first().getByText('Projection notes',{exact:true}).click()
+    console.log('T06 operations PASS')
+    process.exitCode=0
+    await app.close();server.close();process.exit(0)
+  }
   await page.getByText('メモ',{exact:true}).click()
   await page.getByText('検証用メモ',{exact:true}).first().click()
   await page.getByText("50%",{exact:true}).click()
@@ -172,31 +212,36 @@ try {
       return w;
     };
     for (const [i, p] of [
-      "Show projection ellipse SVG with z slider from 1 to 10 default 4, f=800, show sigmaX=f*.2/z and sigmaY=f*.1/z. Under 1200 chars.",
-      "Add a reset button labelled Reset and keep slider. Under 1400 chars.",
+      "この式を図にして。奥行きと焦点距離を動かして、3Dの点群と投影楕円を並べたい。平均(0,0,z)、共分散diag(0.04,0.01,0.01)。固定点は各軸±1の全8組に(.2,.1,.1)を成分ごとに掛け平均に加える。range id=z 1..10 初期4、id=f 初期800。σX,σYをid=sx,syの要素のtextContentに数値のみで出す。日本語。簡潔に。",
+      "直接投影した点と一次近似のずれをRMSで表示して。id=rms のtextContentに小数6桁の数値のみ。id=flat のcheckboxをオンにすると全点深度一定。既存idと機能維持。",
+      "点の色を切替えるボタン「配色」を追加し、Reset ボタンも追加。既存idとRMSを維持。"
     ].entries()) {
       await page.locator("[aria-label=指示]").fill(p);
       const w = await show(i ? "この図を変更" : "図を生成");
-      if (i)
-        await w
-          .frameLocator("iframe")
-          .getByText("Reset", { exact: true })
-          .waitFor();
-      await w.screenshot({ path: "docs/evidence/live" + i + ".png" });
-      if (i) {
-        const frame = w.frameLocator("iframe");
-        await frame
-          .locator("input[type=range]")
-          .first()
-          .evaluate((el) => {
-            el.value = "8";
-            el.dispatchEvent(new Event("input", { bubbles: true }));
-          });
-        await w.waitForTimeout(300);
-        console.log("z8", await frame.locator("body").innerText());
-        await w.screenshot({ path: "docs/evidence/depth8.png" });
-        await frame.getByText("Reset", { exact: true }).click();
+      const frame=w.frameLocator("iframe")
+      const js=await page.locator("[aria-label=ソース]").inputValue()
+      await writeFile("docs/evidence/t07-"+i+".js.txt",js)
+      await w.screenshot({path:"docs/evidence/t07-"+i+".png"})
+      async function check(id,n){
+        const v=Number(await frame.locator('#'+id).textContent({timeout:5000}))
+        if(!Number.isFinite(v)||Math.abs(v-n)>0.00001)throw Error(id+' '+v+' != '+n)
       }
+      await check('sx',40);await check('sy',20)
+      if(i){
+        const expected=Math.sqrt([3.9,4.1].reduce((sum,z)=>sum+(.04+.01)*(800/z-200)**2,0)/2)
+        await check('rms',expected)
+        await frame.locator('#flat').check()
+        await check('rms',0)
+        await frame.locator('#flat').uncheck()
+      }
+      await frame.locator('#z').evaluate(el=>{el.value='8';el.dispatchEvent(new Event('input',{bubbles:true}))})
+      await check('sx',20);await check('sy',10)
+      if(i===2){
+        await frame.getByText("配色",{exact:true}).click()
+        await frame.getByText("Reset",{exact:true}).click()
+        await check('sx',40)
+      }
+      console.log('T07 version',i+1)
       await button("適用").click();
       await button("版 " + (i + 1)).waitFor();
     }

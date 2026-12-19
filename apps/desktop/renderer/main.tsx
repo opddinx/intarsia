@@ -30,6 +30,7 @@ type Note = {
   id: string;
   body: string;
   refs: Anchor[];
+  parent?:string;
   pinned?: boolean;
   deleted?: boolean;
 };
@@ -523,6 +524,7 @@ function App() {
               </button>
               {active && !active.deleted && (
                 <>
+                  {active.parent&&<button onClick={()=>document.getElementById(active.parent!)?.scrollIntoView()}>親回答</button>}
                   {active.refs.map((a) => (
                     <div key={a.id}>
                       <button onClick={() => reveal(a)}>
@@ -574,18 +576,19 @@ function App() {
                 </div>
               ))}
               {turns.map((t) => (
-                <article key={t.id}>
+                <article key={t.id} id={t.id}><strong>{t.prompt}</strong>
                   {t.refs.map((a: Anchor) => (
                     <button key={a.id} onClick={() => reveal(a)}>
                       {a.doc.name}
                     </button>
                   ))}
-                  <p>{t.answer}</p>
+                  <p style={{whiteSpace:"pre-wrap"}}>{t.answer}</p>
                   <button
+                    onMouseDown={e=>e.preventDefault()}
                     onClick={() =>
                       save({
                         id: crypto.randomUUID(),
-                        body: getSelection()?.toString() || t.answer,
+                        parent:t.id,body: getSelection()?.toString() || t.answer,
                         refs: t.refs,
                       })
                     }
