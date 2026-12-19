@@ -129,18 +129,23 @@ function Crop({
   );
 }
 export function HeadlessPdf({
-  rotation, marks,
+  rotation, marks,restoreY,
   src,
   zoom,
   select,
   crop,
 }: {
-  rotation:number; marks?:Record<number,any[]>;
+  restoreY?:number;rotation:number; marks?:Record<number,any[]>;
   crop: boolean;
   src: string;
   zoom: number;
   select: (s: object) => void;
 }) {
+  React.useEffect(()=>{
+    if(!restoreY)return
+    const timer=setInterval(()=>{const node=document.querySelector('[data-viewport]');if(node&&node.scrollHeight>node.clientHeight){node.scrollTop=restoreY;clearInterval(timer)}},100)
+    return ()=>clearInterval(timer)
+  },[restoreY])
   const cropping = React.useRef(crop);
   cropping.current = crop;
   const { engine, error } = usePdfiumEngine({
@@ -192,7 +197,7 @@ export function HeadlessPdf({
               documentId="reader"
               style={{ height: "100%" }}
             >
-              <Viewport
+              <Viewport data-viewport="pdf"
                 documentId="reader"
                 style={{ height: "100%", overflow: "auto" }}
               >

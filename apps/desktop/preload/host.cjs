@@ -3,7 +3,7 @@ contextBridge.exposeInMainWorld("host", {
   backup: () => ipcRenderer.invoke("backup"),
   capture:url=>ipcRenderer.invoke("capture",url),
   reveal: (a) => ipcRenderer.invoke("reveal", a),
-  preview: (s, i) => ipcRenderer.invoke("preview", s, i),
+  controls:()=>ipcRenderer.invoke("controls"),preview: (s, i,c) => ipcRenderer.invoke("preview", s, i,c||[]),
   destroy: () => ipcRenderer.send("destroy"),
   ask: (text, images) => ipcRenderer.invoke("ask", text, images),
   stop: () => ipcRenderer.send("stop"),

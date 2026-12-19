@@ -30,6 +30,7 @@ type Note = {
   id: string;
   body: string;
   refs: Anchor[];
+  figure?:{id:string;index:number;controls:(number|boolean)[]};
   parent?:string;
   pinned?: boolean;
   deleted?: boolean;
@@ -75,6 +76,7 @@ function App() {
   async function reveal(a: Anchor) {
     if(doc?.url!==a.doc.url||!a.doc.url)await open(a.doc);
     A(a);
+    if(active?.refs.some(r=>r.id===a.id))B(active.id);
     P(true);
     if (a.doc.url) {
       if (!(await api.reveal(a))) E("位置を選び直してください");else E("");
@@ -141,6 +143,19 @@ function App() {
     V(false);
     C("");
   }
+  async function pinFigure(){
+    if(!active||!fig)return
+    const controls=await api.controls()
+    save({...active,pinned:true,figure:{id:fig.id,index:fig.index,controls}})
+  }
+  useEffect(()=>{
+    const n=initial.find(n=>!n.deleted&&n.pinned&&n.figure)
+    const w=stored.find(w=>w.id===n?.figure?.id)
+    if(n?.figure&&w){
+      B(n.id);P(true);G(w.id)
+      api.preview(w.versions[n.figure.index],w.input,n.figure.controls).catch(()=>E("固定図を停止中"))
+    }
+  },[])
   async function generate() {
     Q(true);
     V(false);
@@ -179,6 +194,7 @@ function App() {
   const [shot,setShot]=useState(""),[split,setSplit]=useState("")
   const pdfDoc=docs.find(d=>!d.url)
   useEffect(()=>()=>{if(split)URL.revokeObjectURL(split)},[split])
+  const currentInit=useRef(false)
   const area = useRef<HTMLDivElement>(null),
     current = useRef("");
   const doc = docs.find((d) => d.id === id);
@@ -195,7 +211,8 @@ function App() {
     I(current.current);
     E("");
     A(null);
-    P(false);
+    if(active&&!active.pinned&&active.refs.length&&!active.refs.some(a=>a.doc.id===d?.id))B(notes.find(n=>!n.deleted&&n.refs.some(a=>a.doc.id===d?.id))?.id||"")
+    P(Boolean(active?.pinned||(!currentInit.current&&initial.some(n=>n.pinned&&n.figure&&!n.deleted))));currentInit.current=true;
     S("");
     U(d?.url || "");
     if (!d) return;
@@ -250,7 +267,13 @@ function App() {
     [src],
   );
   useEffect(() => {
-    api.write("layout", { docs, id, selection:sel?.doc.id===id&&!sel.doc.url?sel:null }).catch(() => E("配置を保存できません"));
+    let timer:number
+    const saveLayout=()=>api.write("layout", { docs,id,offset:area.current?.querySelector('[data-viewport]')?.scrollTop||0,selection:sel?.doc.id===id&&!sel.doc.url?sel:null }).catch(() => E("配置を保存できません"));
+    const node=area.current
+    const scroll=()=>{clearTimeout(timer);timer=window.setTimeout(saveLayout,100)}
+    saveLayout()
+    node?.addEventListener("scroll",scroll,true)
+    return ()=>{clearTimeout(timer);node?.removeEventListener("scroll",scroll,true)}
   }, [docs, id,sel]);
   useEffect(
     () =>
@@ -481,7 +504,7 @@ function App() {
             </div>
           ) : src ? (
             <HeadlessPdf
-              rotation={doc.rotation||0} marks={sel?.doc.id===doc.id?sel.rects:undefined} key={src + doc.zoom+':'+(doc.rotation||0)}
+              restoreY={saved?.id===id?saved?.offset:0} rotation={doc.rotation||0} marks={sel?.doc.id===doc.id?sel.rects:undefined} key={src + doc.zoom+':'+(doc.rotation||0)}
               src={src}
               zoom={doc.zoom}
               crop={crop}
@@ -524,6 +547,7 @@ function App() {
               </button>
               {active && !active.deleted && (
                 <>
+                  {active.figure&&<button onClick={()=>save({...active,figure:undefined,pinned:false})}>図の固定解除</button>}
                   {active.parent&&<button onClick={()=>document.getElementById(active.parent!)?.scrollIntoView()}>親回答</button>}
                   {active.refs.map((a) => (
                     <div key={a.id}>
@@ -657,6 +681,7 @@ function App() {
                   <button disabled={busy || !prompt} onClick={generate}>
                     {fig ? "この図を変更" : "図を生成"}
                   </button>
+                  {active&&fig&&<button onClick={pinFigure}>図をメモに固定</button>}
                   <button onClick={() => api.destroy()}>図を停止</button>
                   <textarea
                     aria-label="ソース"

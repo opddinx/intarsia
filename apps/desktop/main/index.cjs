@@ -100,7 +100,14 @@ app.whenReady().then(() => {
     trusted(e);
     destroy();
   });
-  ipcMain.handle("preview", async (e, source, input) => {
+  ipcMain.handle("controls",async e=>{
+    trusted(e)
+    const frame=preview&&!preview.isDestroyed()&&preview.webContents.mainFrame.frames[0]
+    if(!frame)return []
+    const values=await frame.executeJavaScript("Array.from(document.querySelectorAll('input[type=range],input[type=checkbox]')).slice(0,64).map(el=>el.type==='range'?Number(el.value):el.checked)")
+    return Array.isArray(values)&&values.length<=64&&values.every(v=>typeof v==='boolean'||Number.isFinite(v))?values:[]
+  })
+  ipcMain.handle("preview", async (e, source, input,controls=[]) => {
     trusted(e);
     if (process.argv.includes("--safe-mode")) throw Error("拡張停止中");
     const { WidgetHistory, isolatedHtml } = await import(
@@ -136,7 +143,7 @@ app.whenReady().then(() => {
     wc.on("will-frame-navigate", (e) => e.preventDefault());
     w.on("unresponsive", () => w.destroy());
     const html = isolatedHtml(
-      "window.selectionText=" + JSON.stringify(input) + ";\n" + source,
+      "window.selectionText=" + JSON.stringify(input) + ";\n" + source+"\n;queueMicrotask(()=>{const values="+JSON.stringify(controls)+";document.querySelectorAll('input[type=range],input[type=checkbox]').forEach((el,i)=>{if(i>=values.length)return;if(el.type==='range')el.value=values[i];else el.checked=values[i];for(const type of ['input','change'])el.dispatchEvent(new Event(type,{bubbles:true}))})})",
     );
     const wrapper =
       '<style>body{margin:0}iframe{border:none;width:100%;height:100%}</style><iframe sandbox="allow-scripts" srcdoc="' +
