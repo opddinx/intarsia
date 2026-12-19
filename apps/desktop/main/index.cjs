@@ -23,6 +23,24 @@ app.whenReady().then(() => {
   win.webContents.setWindowOpenHandler(() => ({action:'deny'}));
   const trusted = e => { if(e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame) throw Error('DENIED'); };
   ipcMain.handle('pdf:open', async e => { trusted(e); const result = await dialog.showOpenDialog(win,{filters:[{name:'PDF',extensions:['pdf']}],properties:['openFile']}); if(result.canceled) return null; const file=result.filePaths[0]; const data=await fs.readFile(file); if(data.length>100*1024*1024) throw Error('PDF exceeds 100 MB'); const id=require('node:crypto').createHash('sha256').update(data).digest('hex');await fs.writeFile(path.join(dir,id+'.tmp'),data);await fs.rename(path.join(dir,id+'.tmp'),path.join(dir,id+'.pdf'));return {id,name:path.basename(file),data:new Uint8Array(data)}; });
+  ipcMain.handle('reveal',async(e,a)=>{trusted(e)
+    if(!browser||browser.webContents.getURL()!==a.url)return false
+    const wc=browser.webContents
+    const body=await wc.executeJavaScript('document.body.textContent')
+    const {resolveQuote}=await import('../../../packages/reader-web/quote.mjs')
+    const pos=resolveQuote(body,a,a)
+    if(pos.status!=='resolved'||wc.getURL()!==a.url)return false
+    return wc.executeJavaScript(`(()=>{
+      const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),r=new Range()
+      let n,k=0
+      while(n=w.nextNode()){
+        let stop=k+n.length
+        if(k<=${pos.start}&&stop>${pos.start})r.setStart(n,${pos.start}-k)
+        if(stop>=${pos.end}){r.setEnd(n,${pos.end}-k);getSelection().removeAllRanges();getSelection().addRange(r);n.parentElement.scrollIntoView({block:'center'});return true}
+        k=stop
+      }
+    })()`)
+  })
   ipcMain.handle('web:open',async(e,url)=> { trusted(e); const parsed=new URL(url); if(!['https:','http:'].includes(parsed.protocol)||parsed.username||parsed.password) throw Error('DENIED');
     if(!browser){
       const partition=session.fromPartition('persist:reading');

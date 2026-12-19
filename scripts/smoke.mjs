@@ -14,7 +14,9 @@ try{
  await page.locator('form button').click();
  for(let i=0;i<50;i++){if(await app.evaluate(({webContents})=>webContents.getAllWebContents().some(w=>w.getURL().startsWith('http://127.0.0.1:'))))break;await new Promise(r=>setTimeout(r,100));}
  await app.evaluate(async({webContents})=>{const w=webContents.getAllWebContents().find(w=>w.getURL().startsWith('http://127.0.0.1:'));if(!w)throw Error('Missing native view');await w.executeJavaScript(`(()=>{const text=document.querySelector('p').firstChild;const range=document.createRange();range.setStart(text,2);range.setEnd(text,3);getSelection().removeAllRanges();getSelection().addRange(range);dispatchEvent(new MouseEvent('mouseup'));})()`)});
- await page.getByRole('textbox',{name:'メモ',exact:true}).waitFor();
+ await page.getByText('新規メモ').click()
+ await page.locator('textarea').fill('検証用メモ')
+ await page.getByText('保存済み').waitFor()
  await page.screenshot({path:'.local/p1-web-selection.png'});
  await page.getByRole('button',{name:'ペインを閉じる'}).click();
  await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[process.cwd()+'/tests/fixtures/projection.pdf']})});
@@ -25,7 +27,13 @@ try{
  await page.waitForTimeout(500)
  await page.mouse.move(b.x+51,b.y+132);await page.mouse.down();await page.mouse.move(b.x+57,b.y+132,{steps:8});await page.mouse.up()
  await page.screenshot({path:'.local/check.png'});await page.locator('blockquote').waitFor({timeout:3000})
- console.log(await page.locator('blockquote').innerText())
+ if((await page.locator('blockquote').innerText()).trim()!=='J')throw Error('wrong glyph')
+ await page.getByText('選択を追加').click()
+ await page.getByText('保存済み').waitFor()
+ await page.reload()
+ await page.getByText('メモ',{exact:true}).click()
+ await page.getByText('検証用メモ',{exact:true}).first().click()
+ if(await page.locator('textarea').inputValue()!=='検証用メモ')throw Error('restore')
  await page.screenshot({path:process.argv.includes('--headless-pdf')?'.local/p1-pdf-headless.png':'.local/p1-pdf.png'});
- console.log('PASS: Electron launch, native WebContentsView, second J selection, Dockview pane');
+ console.log('PASS: Electron launch, native WebContentsView, second J selection, PDF drag and note reload');
 }finally{await app?.close();server.close();}

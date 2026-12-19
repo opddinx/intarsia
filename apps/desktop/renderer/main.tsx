@@ -6,11 +6,27 @@ declare global{interface Window{host:any}}
 const api=window.host
 type Doc={id:string,name:string,url?:string,page:number,zoom:number}
 const saved=await api.read('layout')
+type Anchor={id:string,doc:Doc,exact:string,page?:number,rects?:Record<string,any[]>,image?:string}
+type Note={id:string,body:string,refs:Anchor[],pinned?:boolean,deleted?:boolean}
+const initial:Note[]=await api.read('notes')||[]
 function App(){
  const [docs,D]=useState<Doc[]>(saved?.docs||[]),[id,I]=useState(''),[url,U]=useState(''),[src,S]=useState(''),[error,E]=useState(''),[sel,A]=useState<any>(),[side,L]=useState(false),[panel,P]=useState(false)
+ const [notes,N]=useState(initial),[editing,B]=useState(''),[status,T]=useState('')
+ const active=notes.find(n=>n.id===editing)
+ function save(n:Note){
+ const next=[n,...notes.filter(x=>x.id!==n.id)]
+ B(n.id);N(next);T('保存中');api.write('notes',next).then(()=>T('保存済み'),()=>T('未保存'))
+ }
+ async function reveal(a:Anchor){
+ await open(a.doc);A(a)
+ if(a.doc.url){if(!await api.reveal(a))E('位置を選び直してください');return}
+ let tries=0
+ const interval=setInterval(()=>{const el=document.querySelector('[data-page="'+a.page+'"]');if(++tries>40||el)clearInterval(interval)
+ if(el)el.scrollIntoView({block:'center'})},100)
+ }
  const area=useRef<HTMLDivElement>(null),current=useRef('')
  const doc=docs.find(d=>d.id===id)
- function pick(s:any){A({...s,id:crypto.randomUUID(),doc});P(true)}
+ function pick(s:any){if(current.current!==doc?.id)return;A({...s,id:crypto.randomUUID(),doc});P(true)}
  function update(d:Doc){D(ds=>[d,...ds.filter(x=>x.id!==d.id)])}
  async function open(d?:Doc){
  current.current=d?.id||'';I(current.current);E('');A(null);S('');U(d?.url||'')
@@ -37,6 +53,11 @@ function App(){
  <nav>{doc?.url?<>{['back','forward','reload'].map((x,i)=><button key={x} onClick={()=>api.navigate(x)}>{['戻る','進む','再読込'][i]}</button>)}{address}<input placeholder="検索" onKeyDown={e=>{if(e.key==='Enter')api.navigate('find:'+e.currentTarget.value)}}/></>:doc?<>{[.5,1,1.5,2].map(zoom=><button key={zoom} onClick={()=>update({...doc,zoom})}>{zoom*100}%</button>)}<button onClick={()=>update({...doc,zoom:(area.current!.clientWidth-48)/612})}>幅合わせ</button></>:null}{error}</nav>
  <main>{side&&<section className="library">{docs.map(d=><div key={d.id}><button onClick={()=>open(d)}>{d.name}</button><button onClick={()=>{if(id===d.id)open();D(ds=>ds.filter(x=>x.id!==d.id))}}>×</button></div>)}</section>}
  <div className="reader" ref={area}>{!doc?<div className="empty"><button onClick={pdf}>PDFを開く</button>{address}</div>:src?<HeadlessPdf key={src+doc.zoom} src={src} zoom={doc.zoom} select={pick}/>:null}</div>
- {panel&&<aside><section><blockquote>{sel?.exact}</blockquote><textarea aria-label="メモ"/></section></aside>}</main></>
+ {panel&&<aside><section><blockquote>{sel?.exact}</blockquote><button onClick={()=>save({id:crypto.randomUUID(),body:'',refs:sel?[sel]:[]})}>新規メモ</button>
+ {active&&!active.deleted&&<>{active.refs.map(a=><div key={a.id}><button onClick={()=>reveal(a)}>{a.doc.name} {a.page&&'p.'+a.page}</button>{a.exact.slice(0,80)}{a.image&&<img width="160" src={a.image}/>}</div>)}
+ {sel&&!active.refs.some(a=>a.id===sel.id)&&<button onClick={()=>save({...active,refs:[...active.refs,sel]})}>選択を追加</button>}
+ <textarea aria-label="メモ" value={active.body} onChange={e=>save({...active,body:e.target.value})}/><small>{status}</small>
+ <button onClick={()=>save({...active,pinned:!active.pinned})}>{active.pinned?'固定解除':'固定'}</button><button onClick={()=>save({...active,deleted:true})}>削除</button></>}
+ {notes.map(n=><div key={n.id}><button onClick={()=>n.deleted?save({...n,deleted:false}):B(n.id)}>{n.deleted?'削除を取り消す':(n.pinned?'固定 · ':'')+(n.body||n.refs[0]?.exact||'無題')}</button></div>)}</section></aside>}</main></>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
