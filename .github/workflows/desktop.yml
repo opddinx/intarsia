@@ -1,0 +1,21 @@
+name: Desktop
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+      - run: npm ci
+      - run: npm run fixtures
+      - run: npm run typecheck
+      - run: node --test tests/quote.test.mjs tests/widget.test.mjs
+      - run: npm run build
+      - run: node scripts/package.mjs --test

@@ -1,0 +1,28 @@
+# 2026-12-20 Windows 開発版の受け入れ結果
+
+初版の公開は保留。Node 22.16.0、Electron 45.8.2、1440×900、P6の scripts/fixtures.mjs で作る3ページPDFとループバック記事を使用。試験入力は[全仕様](acceptance.md)の一部。実行手順は[README](../README.md)。未実装の条件がある項目はFAIL、一連の操作を実施していないものはNOT RUNとした。
+
+## 個別に通った試験
+
+- PASS　型検査、Viteビルド、node --test tests/quote.test.mjs tests/widget.test.mjs の8件。ビルドにはcryptoの外部化とチャンクサイズの警告あり。
+- PASS　Playwright + Electron。実WebContentsViewにDOM Rangeを設定し、PDFはマウスで選択。ファイルダイアログだけ試験パスを返す。未署名Windows版でも混在メモ、リンク、JSON、Markdown、バックアップから再起動してPDF描画と確認状態を検査。
+- PASS　開発版で実Codex ACPを使用。--live で記事のJの翻訳応答を受信。--figure で[式画像](evidence/crop.png)と具体的な数式指定から[投影図](evidence/live0.png)を生成、[Reset追加](evidence/live1.png)を指示。表示は深度4で40と20、[深度8](evidence/depth8.png)で20と10 px。数値は画面とログで照合。版1復帰、構文エラー後の再表示、DB復元後のWeb式への複製まで成功。iframeの selectionText が (fx/z, fy/z) に変わったことを検査。式の自動解釈や再計算の証明にはならない。
+
+## 全条件との照合
+
+|ID|判定|結果と残件|
+|---|---|---|
+|T01|FAIL|2番目のJを狙い文字列Jを確認。隣との座標照合、倍率・回転後の2px保証なし|
+|T02|NOT RUN|単ページ矩形を確認。段・ページまたぎ、画像版は未検証|
+|T03|FAIL|記事選択とタブ移動を確認。分割、Web矩形は未実装|
+|T04|FAIL|一意・重複・消失は単体試験のみ。手動再接続なし|
+|T05|NOT RUN|送信時に複製。応答待ちでの切替と停止の競合は未検証|
+|T06|FAIL|7操作の入口あり。全回答の品質と親回答の追跡は未達|
+|T07|FAIL|上記の実接続に成功。独立窓で表示。3D点群、焦点調整、RMS、操作状態の永続化と完全オフライン再利用は未達|
+|T08|FAIL|混在メモを再読込。追従と図の固定なし|
+|T09|NOT RUN|権限要求を拒否し図を隔離。MCP追加取得なし。注入、無限ループ、外部プロセスを含む全経路の拒否は未検証|
+|T10|NOT RUN|画面を目視し矩形と文字選択の競合を修正。IME・キーボード全経路は未検証|
+|T11|FAIL|[手動リンク](evidence/graph.png)の確認状態を復元。目次、文献取込、推定は未達|
+|T12|NOT RUN|Windowsで復元と配布版起動成功。異常終了、DB更新、破損配置、macOS未検証|
+
+P0の[先行検証](decisions/000-p0-progress.md)に続いてHeadless版で選択と矩形を統合。単ページ例との網羅比較、100ページのp95と20回開閉の計測は未実施。npmで検証しpnpm運用は未確定。Windows/macOS CIは定義を追加、実行結果未確認。署名、再配布条件の最終確認は未実施。

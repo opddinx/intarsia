@@ -1,12 +1,29 @@
 # Intarsia
 
-論文のPDFとWeb記事を原文のまま読み、選択箇所の隣で訳、メモ、図、操作できる道具を作るデスクトップアプリ。現在は開発仕様の段階。
+論文のPDFとWeb記事を原文のまま読み、選択箇所の隣で訳、メモ、図、操作できる道具を作るデスクトップアプリ。Windowsで検証中の開発版です。[受け入れ結果と残件](docs/results.md)を確認してください。
 
-P0の統合試作を追加中。初版は未完成です。[検証結果と未達事項](docs/decisions/000-p0-progress.md)を参照してください。
+## 起動と試験
 
-開発起動はNode 22.16以上で `npm ci` → `npm run fixtures` → `npm run build` → `npm start`。型検査は `npm run typecheck`、限定統合試験は `node scripts/smoke.mjs`。実ACP試験は既存のCodexログインを利用して `node scripts/acp-probe.mjs` を実行します。認証情報をリポジトリへ置かないでください。現時点のメモは永続化されません。
+Node 22.16.0 と npm を使用します。
 
-## 最初のリリースでできること
+```sh
+npm ci
+npm run fixtures
+npm run build
+npm start
+```
+
+型検査は `npm run typecheck`、統合試験は `npm test`。WindowsとmacOS向けの未署名フォルダーを作るには各OSで `node scripts/package.mjs --test` を実行します。.local 以下に出力し、その実行ファイルで統合試験を行います。macOSは未検証です。
+
+既存のCodexログインがある環境で `node scripts/smoke.mjs --live` と `node scripts/smoke.mjs --figure` を実行すると試験用抜粋と式画像を実際に送信します。後者は証跡画像を更新します。図の変更時はソースも送信します。ACPには読み取り専用を指定して権限要求を拒否します。外部プロセスのファイルアクセス全般を遮断した保証はありません。機密資料での使用は避けてください。
+
+## 保存と復旧
+
+Electron の userData（通常 Windows は %APPDATA%/intarsia、macOS は ~/Library/Application Support/intarsia）に reader.sqlite とPDFのコピーを保存します。「資料」の「バックアップと書き出し」で新しいフォルダーにDB、PDF、records.json、notes.mdを保存します。削除を取り消せるメモや図のコードも含むため非公開で保管してください。
+
+終了後、自分のバックアップフォルダーを別の場所にコピーし、`npm start -- --user-data-dir="コピー先の絶対パス" --safe-mode` で開いてください。拡張停止中は図の実行を拒否します。復旧後も同じパスを指定し、図を再開するときは --safe-mode を外します。Webサイトの認証状態は復元しません。
+
+## 初版の目標
 
 研究者が論文から式を選び、隣に投影のシミュレーションを生成する。別タブのWeb記事から近似条件を選び、同じ図に結びつける。条件を変えて確かめた結果をメモする。数日後にメモから式と記事に戻り、前回の設定で図を動かす。
 

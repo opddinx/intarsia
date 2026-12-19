@@ -1,7 +1,34 @@
-import {PDFDocument,StandardFonts,degrees} from 'pdf-lib';
-import {writeFile,mkdir} from 'node:fs/promises';
-await mkdir('tests/fixtures',{recursive:true});
-const pdf=await PDFDocument.create();const font=await pdf.embedFont(StandardFonts.Helvetica);
-for(let p=0;p<3;p++){const page=pdf.addPage([612,792]);if(p===2)page.setRotation(degrees(90));page.drawText(`Projection study - ${p+1}`,{x:40,y:750,size:18,font});for(let col=0;col<2;col++)for(let line=0;line<25;line++)page.drawText(line===2?'J  J   repeated symbol':`Column ${col+1}, line ${line+1}. Projection.`,{x:40+col*285,y:700-line*22,size:11,font});}
-await writeFile('tests/fixtures/projection.pdf',await pdf.save());
-await writeFile('tests/fixtures/article.html','<!doctype html><html><meta charset="utf-8"><title>Projection notes</title><style>body{max-width:760px;margin:48px auto;font:18px/1.8 Georgia}h1{font-size:30px}</style><h1>Projection notes</h1><h2>Perspective</h2><p>J J. A point projects as (fx/z, fy/z).</p><h2>Approximation</h2><p>J J. A point projects as (fx/z, fy/z).</p><p>The approximation is local.</p></html>');
+import { PDFDocument, StandardFonts, degrees } from "pdf-lib";
+import { writeFile, mkdir } from "node:fs/promises";
+await mkdir("tests/fixtures", { recursive: true });
+const pdf = await PDFDocument.create();
+const font = await pdf.embedFont(StandardFonts.Helvetica);
+for (let p = 0; p < 3; p++) {
+  const page = pdf.addPage([612, 792]);
+  page.drawText("Projection (fx/z, fy/z)    Covariance J S J^T", {
+    x: 40,
+    y: 724,
+    size: 12,
+    font,
+  });
+  if (p === 2) page.setRotation(degrees(90));
+  page.drawText(`Projection study - ${p + 1}`, {
+    x: 40,
+    y: 750,
+    size: 18,
+    font,
+  });
+  for (let col = 0; col < 2; col++)
+    for (let line = 0; line < 25; line++)
+      page.drawText(
+        line === 2
+          ? "J  J   repeated symbol"
+          : `Column ${col + 1}, line ${line + 1}. Projection.`,
+        { x: 40 + col * 285, y: 700 - line * 22, size: 11, font },
+      );
+}
+await writeFile("tests/fixtures/projection.pdf", await pdf.save());
+await writeFile(
+  "tests/fixtures/article.html",
+  '<!doctype html><html><meta charset="utf-8"><title>Projection notes</title><style>body{max-width:760px;margin:48px auto;font:18px/1.8 Georgia}h1{font-size:30px}</style><h1>Projection notes</h1><h2>Perspective</h2><p>J J. A point projects as (fx/z, fy/z).</p><h2>Approximation</h2><p>J J. A point projects as (fx/z, fy/z).</p><p>The approximation is local.</p></html>',
+);
