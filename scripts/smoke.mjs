@@ -37,6 +37,7 @@ try {
     .getByRole("textbox", { name: "URL", exact: true })
     .fill(`http://127.0.0.1:${server.address().port}`);
   await page.locator("form button").click();
+  await page.locator('header').getByText('Projection notes',{exact:true}).waitFor({timeout:12000})
   for (let i = 0; i < 50; i++) {
     if (
       await app.evaluate(({ webContents }) =>
@@ -296,6 +297,7 @@ try {
   await page.getByText("バックアップと書き出し").click();
   await page.getByText("書き出しました").waitFor();
   const backup = resolve(parent, (await readdir(parent))[0]);
+  console.log('Offline test profile',backup);
   if (
     !(await readFile(resolve(backup, "notes.md"), "utf8")).includes(
       "検証用メモ",
