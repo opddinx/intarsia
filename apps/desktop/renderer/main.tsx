@@ -216,6 +216,7 @@ function App() {
     [split],
   );
   const currentInit = useRef(false);
+  const [from, setFrom] = useState<Anchor>();
   const jump = useRef<any>(null);
   function outline(items: any[], key = id) {
     D((ds) => ds.map((d) => (d.id === key ? { ...d, outline: items } : d)));
@@ -588,9 +589,22 @@ function App() {
               </>
             )}
             <h3>関係図</h3>
-            {active && active.refs.length > 1 && (
+            {from && (
+              <div>
+                {from.doc.name}{" "}
+                <button onClick={() => setFrom(undefined)}>始点解除</button>
+              </div>
+            )}
+            {sel && !from && (
+              <button onClick={() => setFrom(sel)}>選択を始点に</button>
+            )}
+            {(from || (active && active.refs.length > 1)) && (
               <>
-                <select value={label} onChange={(e) => K(e.target.value)}>
+                <select
+                  aria-label="関係の種類"
+                  value={label}
+                  onChange={(e) => K(e.target.value)}
+                >
                   {[
                     "引用",
                     "式",
@@ -604,21 +618,38 @@ function App() {
                     <option key={x}>{x}</option>
                   ))}
                 </select>
-                <button
-                  onClick={() =>
-                    link([
-                      ...edges,
-                      {
-                        a: active.refs[0],
-                        b: active.refs[1],
-                        label,
-                        confirmed: false,
-                      },
-                    ])
-                  }
-                >
-                  最初の2件を結ぶ
-                </button>
+                {from ? (
+                  <button
+                    disabled={!sel || sel.id === from.id}
+                    onClick={async () => {
+                      await link([
+                        ...edges,
+                        { a: from, b: sel, label, confirmed: false },
+                      ]);
+                      setFrom(undefined);
+                    }}
+                  >
+                    選択へ結ぶ
+                  </button>
+                ) : (
+                  active && (
+                    <button
+                      onClick={() =>
+                        link([
+                          ...edges,
+                          {
+                            a: active.refs[0],
+                            b: active.refs[1],
+                            label,
+                            confirmed: false,
+                          },
+                        ])
+                      }
+                    >
+                      最初の2件を結ぶ
+                    </button>
+                  )
+                )}
               </>
             )}
             {edges.map(({ a, b, label, confirmed }, i) => (
@@ -638,7 +669,11 @@ function App() {
                     [a, b].some(
                       (r) =>
                         r.doc.id === sel.doc.id &&
-                        (r.page === sel.page || r.id === sel.id),
+                        (r.id === sel.id ||
+                          (r.page === sel.page &&
+                            r.exact === sel.exact &&
+                            JSON.stringify(r.rects) ===
+                              JSON.stringify(sel.rects))),
                     ) && <small> · 選択中</small>}
                 </div>
                 <select

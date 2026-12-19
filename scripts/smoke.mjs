@@ -618,6 +618,31 @@ try {
     await chapter.waitFor();
     if ((await chapter.inputValue()) !== "References")
       throw Error("embedded outline");
+    await restored.locator('[data-page="1"] img').first().waitFor();
+    await restored.getByText("矩形", { exact: true }).click();
+    const image = await restored
+      .locator('[data-page="1"] img')
+      .first()
+      .boundingBox();
+    await restored.mouse.move(image.x + 60, image.y + 150);
+    await restored.mouse.down();
+    await restored.mouse.move(image.x + 260, image.y + 275);
+    await restored.mouse.up();
+    await library.getByText("選択を始点に").click();
+    await restored.locator("header").getByText("projection.pdf").click();
+    await restored.locator('[data-page="1"] img').first().waitFor();
+    await restored.getByText("矩形", { exact: true }).click();
+    const target = await restored
+      .locator('[data-page="1"] img')
+      .first()
+      .boundingBox();
+    await restored.mouse.move(target.x + 37, target.y + 53);
+    await restored.mouse.down();
+    await restored.mouse.move(target.x + 290, target.y + 73);
+    await restored.mouse.up();
+    await library.locator('[aria-label="関係の種類"]').selectOption("図");
+    await library.getByText("選択へ結ぶ").click();
+    await library.getByText("↓ 図", { exact: false }).waitFor();
     const change = library.locator('[aria-label="関係を変更"]').first();
     for (const relation of ["図", "概念", "引用", "式"]) {
       await change.selectOption(relation);
@@ -641,6 +666,7 @@ try {
       .getByText(/選択中/)
       .first()
       .waitFor();
+    await library.getByText("解除", { exact: true }).first().click();
     await library.getByText("解除", { exact: true }).first().click();
     await library
       .locator('[aria-label="関係を変更"]')
