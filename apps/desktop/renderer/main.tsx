@@ -11,6 +11,8 @@ type Note={id:string,body:string,refs:Anchor[],pinned?:boolean,deleted?:boolean}
 const initial:Note[]=await api.read('notes')||[]
 type Figure={id:string,versions:string[],index:number,input:string}
 const stored:Figure[]=await api.read('widgets')||[]
+type Edge={a:Anchor,b:Anchor,label:string,confirmed:boolean}
+const links:Edge[]=await api.read('edges')||[]
 const prior=await api.read('turns')||[]
 const actions={'訳す':'選択範囲だけを日本語訳。前置き不要','短く':'100字以内で要約','補足':'前提知識と原文を区別して説明','導出':'仮定と途中式を示して導出','比較':'添付順に比較','図解':'図解して','質問':''}
 function App(){
@@ -56,6 +58,8 @@ function App(){
  C(js);await stage(js)
  }catch{E('生成失敗。再送してください')}finally{Q(false)}
  }
+ const [edges,Z]=useState(links),[query,J]=useState(''),[label,K]=useState('引用')
+ async function link(next:Edge[]){await api.write('edges',next);Z(next)}
  const area=useRef<HTMLDivElement>(null),current=useRef('')
  const doc=docs.find(d=>d.id===id)
  function pick(s:any){if(current.current!==doc?.id)return;A({...s,id:crypto.randomUUID(),doc});P(true)}
@@ -83,7 +87,14 @@ function App(){
  const address=<form onSubmit={web}><input autoFocus aria-label="URL" placeholder="https://" value={url} onChange={e=>U(e.target.value)}/><button>開く</button></form>
  return <><header><button onClick={()=>L(!side)}>資料</button>{docs.map(d=><button key={d.id} aria-pressed={d.id===id} onClick={()=>open(d)}>{d.name}</button>)}<button onClick={()=>open()}>＋</button><span className="tab"/><button onClick={()=>P(!panel)}>{panel?'ペインを閉じる':'メモ'}</button></header>
  <nav>{doc?.url?<>{['back','forward','reload'].map((x,i)=><button key={x} onClick={()=>api.navigate(x)}>{['戻る','進む','再読込'][i]}</button>)}{address}<input placeholder="検索" onKeyDown={e=>{if(e.key==='Enter')api.navigate('find:'+e.currentTarget.value)}}/></>:doc?<>{[.5,1,1.5,2].map(zoom=><button key={zoom} onClick={()=>update({...doc,zoom})}>{zoom*100}%</button>)}<button onClick={()=>update({...doc,zoom:(area.current!.clientWidth-48)/612})}>幅合わせ</button></>:null}{error}</nav>
- <main>{side&&<section className="library">{docs.map(d=><div key={d.id}><button onClick={()=>open(d)}>{d.name}</button><button onClick={()=>{if(id===d.id)open();D(ds=>ds.filter(x=>x.id!==d.id))}}>×</button></div>)}</section>}
+ <main>{side&&<section className="library"><input placeholder="資料・メモ検索" value={query} onChange={e=>J(e.target.value)}/>
+ {notes.filter(n=>!n.deleted&&n.body.includes(query)).map(n=><button key={n.id} onClick={()=>{B(n.id);P(true)}}>{n.body}</button>)}
+ {docs.filter(d=>d.name.includes(query)).map(d=><div key={d.id}><button onClick={()=>open(d)}>{d.name}</button><button onClick={()=>{if(id===d.id)open();D(ds=>ds.filter(x=>x.id!==d.id))}}>×</button></div>)}
+ <h3>関係図</h3>
+ {active&&active.refs.length>1&&<><select value={label} onChange={e=>K(e.target.value)}>{['引用','前提','導出','支持','反証'].map(x=><option key={x}>{x}</option>)}</select><button onClick={()=>link([...edges,{a:active.refs[0],b:active.refs[1],label,confirmed:false}])}>最初の2件を結ぶ</button></>}
+ {edges.map(({a,b,label,confirmed},i)=><div key={i} style={{borderLeft:confirmed?'2px solid #17665e':'2px dashed #999',paddingLeft:6}}>
+ <button onClick={()=>reveal(a)}>{a.doc.name}</button><div>↓ {label}</div><button onClick={()=>reveal(b)}>{b.doc.name}</button>
+ <button onClick={()=>link(edges.map((x,j)=>i===j?{...x,confirmed:!confirmed}:x))}>{confirmed?'確認済み':'未確認'}</button><button onClick={()=>link(edges.filter((_,j)=>i!==j))}>解除</button></div>)}</section>}
  <div className="reader" ref={area}>{!doc?<div className="empty"><button onClick={pdf}>PDFを開く</button>{address}</div>:src?<HeadlessPdf key={src+doc.zoom} src={src} zoom={doc.zoom} select={pick}/>:null}</div>
  {panel&&<aside><section><div>{Object.entries(actions).map(([name,value])=><button key={name} onClick={()=>{F(value);if(sel)R([sel])}}>{name}</button>)}</div>
  <blockquote>{sel?.exact}</blockquote><button onClick={()=>save({id:crypto.randomUUID(),body:'',refs:sel?[sel]:[]})}>新規メモ</button>

@@ -65,5 +65,10 @@ try{
  await page.getByText('検証用メモ',{exact:true}).first().click()
  if(await page.locator('textarea[aria-label=メモ]').inputValue()!=='検証用メモ')throw Error('restore')
  await page.screenshot({path:process.argv.includes('--headless-pdf')?'.local/p1-pdf-headless.png':'.local/p1-pdf.png'});
+ await page.getByText('資料',{exact:true}).click()
+ await page.getByText('最初の2件を結ぶ').click()
+ await page.getByText('未確認').click()
+ await page.getByText('確認済み').waitFor()
+ await page.screenshot({path:'.local/graph.png'})
  console.log('PASS: Electron launch, native WebContentsView, second J selection, PDF drag and note reload');
 }finally{await app?.close();server.close();}
