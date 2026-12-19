@@ -1,0 +1,213 @@
+document.body.innerHTML = `
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#f7f8fa;color:#203047;font:14px system-ui,sans-serif}
+main{max-width:900px;margin:auto}
+header,.controls,.stats,.views,.actions{display:flex;gap:12px}
+header{align-items:center;justify-content:space-between;margin-bottom:12px}
+h2{font-size:18px;margin:0}
+.actions{gap:6px}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 12px;background:white;border:1px solid #d4dde8;border-radius:8px;color:#203047;font:inherit;font-weight:500;cursor:pointer}
+button:hover{background:#edf3f8}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible{outline:2px solid #087f83;outline-offset:3px}
+.swatches{display:flex;gap:2px}
+.swatches i{display:block;width:9px;height:9px;border-radius:50%}
+.near{color:var(--near)}
+.far{color:var(--far)}
+.swatches i:first-child{background:var(--near)}
+.swatches i:last-child{background:var(--far)}
+label,section,.stats{background:white;border:1px solid #dfe5ed;border-radius:12px;padding:12px}
+label,section{flex:1;min-width:0}
+output{float:right;font-weight:600;font-variant-numeric:tabular-nums}
+input{accent-color:#087f83}
+input[type=range]{width:100%;margin:12px 0 0}
+.flat{display:flex;align-items:center;gap:8px;margin-top:10px;padding:9px 12px;cursor:pointer}
+.flat input{width:17px;height:17px;margin:0}
+.views{margin:12px 0}
+h3{font-size:14px;margin:0}
+svg{display:block;width:100%;overflow:visible}
+.stats{justify-content:space-around;text-align:center;flex-wrap:wrap}
+.stats>div{flex:1;min-width:100px}
+strong{display:block;font-size:22px;color:#087f83;font-variant-numeric:tabular-nums}
+#rms{color:#b65b18}
+small{display:block;color:#637488;margin-top:8px;line-height:1.6}
+.formula{text-align:center;margin:12px 0;font:16px Georgia,serif}
+.legend{display:flex;gap:4px 12px;flex-wrap:wrap}
+.direct{color:var(--near)}
+.linear{color:#c66a20}
+@media(max-width:480px){
+body{padding:8px}
+header,.views,.controls,.stats{gap:6px}
+h2{font-size:16px}
+button{padding:6px 9px;font-size:13px}
+section,label,.stats{padding:8px}
+h3{font-size:12px}
+strong{font-size:17px}
+.stats>div{min-width:85px}
+.formula{font-size:14px}
+.legend{gap:2px 8px}
+}
+</style>
+<main>
+<header>
+<h2>3D点群と透視投影</h2>
+<div class="actions">
+<button id="palette" type="button" title="点の配色を切り替える"><span class="swatches" aria-hidden="true"><i></i><i></i></span>配色</button>
+<button id="reset" type="button" title="すべての設定を初期値に戻す">Reset</button>
+</div>
+</header>
+<div class="controls">
+<label>奥行き z <output id="zv" for="z"></output><input type="range" id="z" min="1" max="10" step="0.1" value="4"></label>
+<label>焦点距離 f <output id="fv" for="f"></output><input type="range" id="f" min="100" max="1600" step="10" value="800"></label>
+</div>
+<label class="flat"><input type="checkbox" id="flat">全点の深度を一定にする（Δz = 0）</label>
+<div class="formula">π(x,y,z) = (fx/z, fy/z)　　Σ′ = JΣJᵀ</div>
+<div class="views">
+<section>
+<h3>3D点群（8点）</h3>
+<svg id="cloud" viewBox="0 0 320 280" role="img" aria-label="3D点群と座標軸"></svg>
+<small><span class="legend" id="depthLegend"></span>平均 (0, 0, z)<br>共分散 diag(0.04, 0.01, <span id="variance"></span>)</small>
+</section>
+<section>
+<h3>投影楕円（1σ）</h3>
+<svg id="projection" viewBox="0 0 320 280" role="img" aria-label="直接投影と一次近似の比較"></svg>
+<small><span class="legend"><span class="direct"><span class="near">●</span><span class="far" id="farDot">●</span> 直接投影</span><span class="linear">＋ 一次近似</span></span>楕円は平均点での線形近似</small>
+</section>
+</div>
+<div class="stats">
+<div>σX (px)<strong id="sx"></strong><small>0.2 f / z</small></div>
+<div>σY (px)<strong id="sy"></strong><small>0.1 f / z</small></div>
+<div>RMS誤差 (px)<strong id="rms"></strong><small>8点の投影位置のずれ</small></div>
+</div>
+<div class="formula">RMS = √( Σᵢ ‖π(pᵢ) − π₁(pᵢ)‖² / 8 )</div>
+</main>`;
+
+const $ = id => document.getElementById(id);
+const palettes = [
+  ["#087f83","#426dcc"],
+  ["#9333b5","#db4165"],
+  ["#0369a1","#c2410c"],
+  ["#15803d","#7046c6"],
+  ["#26364c","#8998aa"]
+];
+let paletteIndex = 0;
+
+const line = (x,y,u,v,c="#dce4ec",w=1,d="") =>
+  `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}"/>`;
+const dot = (x,y,r,c) =>
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="white" stroke-width="1.2"/>`;
+const text = (x,y,s,c="#64748b",a="middle") =>
+  `<text x="${x}" y="${y}" fill="${c}" font-size="12" text-anchor="${a}">${s}</text>`;
+
+function draw(){
+  const z=+$("z").value,f=+$("f").value,flat=$("flat").checked;
+  const dz=flat?0:.1;
+  const [near,far]=palettes[paletteIndex];
+  const teal="#087f83",blue="#426dcc",orange="#df8436";
+
+  document.body.style.setProperty("--near",near);
+  document.body.style.setProperty("--far",far);
+  $("palette").title=`点の配色を切り替える（${paletteIndex+1}/${palettes.length}）`;
+  $("depthLegend").innerHTML=flat
+    ?'<span class="near">● 同一深度</span>'
+    :'<span class="near">● 手前</span><span class="far">● 奥</span>';
+  $("farDot").hidden=flat;
+
+  $("zv").textContent=z.toFixed(1);
+  $("fv").textContent=f+" px";
+  $("variance").textContent=flat?"0":"0.01";
+
+  const sx=.2*f/z,sy=.1*f/z;
+  $("sx").textContent=sx.toFixed(2);
+  $("sy").textContent=sy.toFixed(2);
+
+  const pts=[];
+  for(const i of [-1,1])for(const j of [-1,1])for(const k of [-1,1])
+    pts.push([i*.2,j*.1,z+k*dz]);
+
+  const projected=pts.map(([x,y,d])=>{
+    const X=f*x/d,Y=f*y/d;
+    const Lx=f*x/z,Ly=f*y/z;
+    return {X,Y,Lx,Ly,d,error2:(X-Lx)**2+(Y-Ly)**2};
+  });
+
+  const rms=Math.sqrt(projected.reduce((sum,p)=>sum+p.error2,0)/pts.length);
+  $("rms").textContent=rms.toFixed(6);
+
+  const project3=([x,y,d])=>[160+440*x+240*(d-z),139-440*y+105*x-175*(d-z)];
+  let a="";
+  for(const [p,q,name,c] of [
+    [[-.29,0,z],[.29,0,z],"x",blue],
+    [[0,-.23,z],[0,.23,z],"y",teal],
+    [[0,0,z-.4],[0,0,z+.4],"z",orange]
+  ]){
+    const A=project3(p),B=project3(q);
+    a+=line(...A,...B,c,1.3)+text(B[0]+7,B[1]-6,name,c);
+  }
+
+  pts.forEach((p,i)=>{
+    for(const bit of [1,2,4]){
+      const j=i^bit;
+      if(j>i)a+=line(...project3(p),...project3(pts[j]),"#91a5bc",1.4,bit===1?"4 3":"");
+    }
+  });
+
+  for(const p of pts){
+    a+=`<g><title>(${p.map(v=>v.toFixed(1)).join(", ")})</title>${dot(...project3(p),5,p[2]>z?far:near)}</g>`;
+  }
+  a+=dot(160,139,4,orange)+text(160,261,`中心 z = ${z.toFixed(1)}${flat?"（各位置に2点）":"（局所拡大）"}`);
+  $("cloud").innerHTML=a;
+
+  const scale=125/Math.max(100,.2*f/(z-dz)*1.08);
+  let b="";
+  const step=[5,10,20,25,50,100,200].find(n=>n*scale>=30)||200;
+
+  for(let i=-Math.floor(130/(step*scale));i<=Math.floor(130/(step*scale));i++){
+    const t=i*step*scale;
+    b+=line(160+t,14,160+t,250);
+    if(Math.abs(t)<=118)b+=line(22,132+t,298,132+t);
+    if(i){
+      b+=text(160+t,149,i*step);
+      if(Math.abs(t)<=118)b+=text(151,136-t,i*step,"#64748b","end");
+    }
+  }
+
+  b+=line(18,132,302,132,"#93a4b8",1.3)+line(160,10,160,254,"#93a4b8",1.3);
+  b+=text(304,125,"X")+text(171,17,"Y");
+  b+=`<ellipse cx="160" cy="132" rx="${sx*scale}" ry="${sy*scale}" fill="#087f831c" stroke="${teal}" stroke-width="2.5"/>`;
+  b+=line(160,132,160+sx*scale,132,teal,2.5)+line(160,132,160,132-sy*scale,teal,2.5);
+
+  for(const {X,Y,Lx,Ly} of projected)
+    b+=line(160+Lx*scale,132-Ly*scale,160+X*scale,132-Y*scale,orange,2);
+
+  for(const {X,Y,d,error2} of projected)
+    b+=`<g><title>深度 ${d.toFixed(1)}　誤差 ${Math.sqrt(error2).toFixed(6)} px</title>${dot(160+X*scale,132-Y*scale,3.7,d>z?far:near)}</g>`;
+
+  for(let i=0;i<projected.length;i+=2){
+    const {Lx,Ly}=projected[i];
+    const x=160+Lx*scale,y=132-Ly*scale;
+    b+=`<g pointer-events="none">${line(x-5,y,x+5,y,orange,1.8)}${line(x,y-5,x,y+5,orange,1.8)}</g>`;
+  }
+
+  b+=dot(160,132,3.5,orange)+text(160,274,`目盛り ${step} px`);
+  $("projection").innerHTML=b;
+}
+
+$("z").oninput=$("f").oninput=draw;
+$("flat").onchange=draw;
+
+$("palette").onclick=()=>{
+  paletteIndex=(paletteIndex+1)%palettes.length;
+  draw();
+};
+
+$("reset").onclick=()=>{
+  $("z").value=$("z").defaultValue;
+  $("f").value=$("f").defaultValue;
+  $("flat").checked=false;
+  paletteIndex=0;
+  draw();
+};
+
+draw();
