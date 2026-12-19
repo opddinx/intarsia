@@ -498,7 +498,7 @@ function App() {
                     key={name}
                     onClick={() => {
                       F(value);
-                      if (sel) R([sel]);
+                      if(sel)R(name==='比較'?[...refs.filter(a=>a.id!==sel.id),sel]:[sel]);
                     }}
                   >
                     {name}
