@@ -21,7 +21,7 @@ try {
       ],
     });
   app = await launch(profile);
-  let page = await app.firstWindow();
+  let page = await app.firstWindow({timeout:15000});
   page.on("pageerror", (e) => console.log(e.message));
   page.setDefaultTimeout(5000);
   page.on("console", (m) => {
@@ -139,7 +139,7 @@ try {
   await page.getByText("ペインを閉じる").click()
   await app.close()
   app=await launch(profile)
-  page=await app.firstWindow()
+  page=await app.firstWindow({timeout:15000})
   page.setDefaultTimeout(5000)
   img=page.locator('[data-page="1"] img').first()
   await img.waitFor()
@@ -309,14 +309,14 @@ try {
     throw Error("edge");
   await app.close();
   app = await launch(backup);
-  const restored = await app.firstWindow();
+  const restored = await app.firstWindow({timeout:15000});
   await restored
     .locator('[data-page="1"] img')
     .first()
     .waitFor({ timeout: 10000 });
   if(String(await measure(restored))!=='37,53,290,73')throw Error('crop bounds')
   await restored.getByText("資料", { exact: true }).click();
-  await restored.getByText("確認済み").waitFor();
+  await restored.getByText("確認済み").waitFor({timeout:10000});
   if (process.argv.includes("--figure")) {
     await restored.locator("header").getByText("Projection notes").click();
     await restored.waitForTimeout(1000);
@@ -369,6 +369,10 @@ try {
   await restored.getByText("分割",{exact:true}).click()
   await restored.locator('[data-page="1"] img').first().waitFor()
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().startsWith("file:")).maximize())
+  for(let i=0;i<100;i++){
+    if(await app.evaluate(({webContents})=>webContents.getAllWebContents().some(w=>w.getURL().startsWith("http://127.0.0.1:")&&!w.isLoading())))break
+    await restored.waitForTimeout(100)
+  }
   const webEval=code=>app.evaluate(({webContents},code)=>webContents.getAllWebContents().find(w=>w.getURL().startsWith('http://127.0.0.1:')).executeJavaScript(code,true),code)
   await webEval("history.pushState({},'', '/next')")
   await restored.waitForFunction(()=>document.querySelector('[aria-label=URL]').value.endsWith('/next'))

@@ -8,6 +8,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
+    timeout-minutes: 9
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

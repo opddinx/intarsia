@@ -146,6 +146,8 @@ export function HeadlessPdf({
     const timer=setInterval(()=>{const node=document.querySelector('[data-viewport]');if(node&&node.scrollHeight>node.clientHeight){node.scrollTop=restoreY;clearInterval(timer)}},100)
     return ()=>clearInterval(timer)
   },[restoreY])
+  const alive=React.useRef(true)
+  React.useEffect(()=>()=>{alive.current=false},[])
   const selection=React.useRef<any>(null)
   const cropping = React.useRef(crop);
   cropping.current = crop;
@@ -179,25 +181,27 @@ export function HeadlessPdf({
           const flatten=(list:any[],level=0):any[]=>list.flatMap(b=>[{title:b.title,page:1+(b.target?.destination?.pageIndex??b.target?.action?.destination?.pageIndex??0),level},...flatten(b.children||[],level+1)])
           if(bookmarks?.length)return outline(flatten(bookmarks))
           const items=[]
-          for(const p of d.pages.slice(0,100)){
+          for(const p of d.pages){
+            if(p.index%4===0)await new Promise(r=>setTimeout(r,16))
+            if(!alive.current)return
             const {runs}=await engine.getPageTextRuns(d,p).toPromise()
             const title=runs.find(r=>r.fontSize>=15&&r.text.trim())?.text.trim()
             if(title)items.push({title,page:p.index+1,guess:true})
           }
-          outline(items)
+          if(alive.current)outline(items)
         })
         let seq=0;const cap = registry.getPlugin("selection")?.provides?.();
         selection.current=cap.forDocument("reader");
         cap.enableForMode("pointerMode", { enableSelection: true });
         cap.onSelectionChange(async ({selection}:any) => {
-          if(!selection)return;const token=++seq;await new Promise(r=>setTimeout(r,60));if(seq!==token)return;
+          if(!selection)return;const token=++seq;
           if (cropping.current) return;
           const scope = cap.forDocument("reader");
           const rects = scope.getHighlightRects();
           const exact = (await cap.getSelectedText("reader").toPromise()).join(
             "\n",
           );
-          if (exact && !cropping.current)
+          if (alive.current && token===seq && exact && !cropping.current)
             select({ exact, rects, page: Number(Object.keys(rects)[0]) + 1 });
         });
       }}
