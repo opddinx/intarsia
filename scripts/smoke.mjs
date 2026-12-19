@@ -78,7 +78,7 @@ try {
   await page.waitForTimeout(500);
   await page.mouse.move(b.x + 51, b.y + 132);
   await page.mouse.down();
-  await page.mouse.move(b.x + 57, b.y + 132, { steps: 8 });
+  await page.mouse.move(b.x + 55, b.y + 132, { steps: 8 });
   await page.mouse.up();
   await page.screenshot({ path: ".local/check.png" });
   await page.locator("blockquote").waitFor({ timeout: 3000 });
@@ -118,6 +118,21 @@ try {
   console.log('T01 PASS',reopened)
   await page.getByText('メモ',{exact:true}).click()
   await page.getByText('検証用メモ',{exact:true}).first().click()
+  await page.getByText("50%",{exact:true}).click()
+  await page.locator('[data-page="2"] img').first().waitFor()
+  await page.waitForTimeout(450)
+  const start=await img.boundingBox()
+  const second=await page.locator('[data-page="2"] img').first().boundingBox()
+  const drag=async(x,y,u,v)=>{
+    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(u,v,{steps:15});await page.mouse.up();await page.waitForTimeout(900)
+    return page.evaluate(()=>window.host.read("layout").then(l=>l.selection))
+  }
+  console.log(start,second);await page.screenshot({path:".local/half.png"})
+  const columns=await drag(start.x+21,start.y+309,start.x+190,start.y+56)
+  const pages=await drag(start.x+170,start.y+309,second.x+55,second.y+56)
+  if(!/Column 1, line 25.*\s+Column 2, line 1/.test(columns.exact)||!pages.exact.includes('Projection study - 2')||!pages.rects[0]?.length||!pages.rects[1]?.length)throw Error('order')
+  await page.getByText("100%",{exact:true}).click()
+  await page.waitForTimeout(400)
   await page.getByText("矩形", { exact: true }).click();
   const rect = await img.boundingBox();
   await page.mouse.move(rect.x + 37, rect.y + 53);
@@ -223,7 +238,7 @@ try {
     .locator('[data-page="1"] img')
     .first()
     .waitFor({ timeout: 10000 });
-  console.log('restored rect',await measure(restored))
+  if(String(await measure(restored))!=='37,53,290,73')throw Error('crop bounds')
   await restored.getByText("資料", { exact: true }).click();
   await restored.getByText("確認済み").waitFor();
   if (process.argv.includes("--figure")) {
@@ -256,6 +271,18 @@ try {
       throw Error("wrong clone input");
     console.log("Web reuse PASS");
   }
+  await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[process.cwd()+'/.local/raster.pdf']})})
+  await restored.getByText('＋',{exact:true}).click()
+  await restored.getByText('PDFを開く').click()
+  const raster=restored.locator('[data-page="1"] img').first()
+  await raster.waitFor({timeout:5000})
+  await restored.getByText('矩形',{exact:true}).click()
+  const pos=await raster.boundingBox()
+  await restored.mouse.move(pos.x+50,pos.y+60);await restored.mouse.down()
+  await restored.mouse.move(pos.x+150,pos.y+100,{steps:8});await restored.mouse.up()
+  await restored.locator('blockquote img').waitFor({timeout:4000})
+  if(await restored.locator('blockquote').innerText())throw Error("invented text")
+  console.log("T02 PASS")
   console.log("backup restore PASS");
   console.log(
     "PASS: Electron launch, native WebContentsView, second J selection, PDF drag and note reload",

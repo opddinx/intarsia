@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, degrees } from "pdf-lib";
-import { writeFile, mkdir } from "node:fs/promises";
+import { writeFile, mkdir, readFile } from "node:fs/promises";
 await mkdir("tests/fixtures", { recursive: true });
 const pdf = await PDFDocument.create();
 const font = await pdf.embedFont(StandardFonts.Helvetica);
@@ -32,3 +32,8 @@ await writeFile(
   "tests/fixtures/article.html",
   '<!doctype html><html><meta charset="utf-8"><title>Projection notes</title><style>body{max-width:760px;margin:48px auto;font:18px/1.8 Georgia}h1{font-size:30px}</style><h1>Projection notes</h1><h2>Perspective</h2><p>J J. A point projects as (fx/z, fy/z).</p><h2>Approximation</h2><p>J J. A point projects as (fx/z, fy/z).</p><p>The approximation is local.</p></html>',
 );
+await mkdir(".local",{recursive:true})
+const raster=await PDFDocument.create()
+const shot=await raster.embedPng(await readFile('docs/evidence/p0-initial.png'))
+raster.addPage([612,792]).drawImage(shot,{x:0,y:0,width:612,height:792})
+await writeFile('.local/raster.pdf',await raster.save())

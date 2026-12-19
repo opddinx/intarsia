@@ -166,10 +166,11 @@ export function HeadlessPdf({
   return (
     <EmbedPDF
       onInitialized={async (registry) => {
-        const cap = registry.getPlugin("selection")?.provides?.();
+        let seq=0;const cap = registry.getPlugin("selection")?.provides?.();
         cap.enableForMode("pointerMode", { enableSelection: true });
-        cap.onSelectionChange(async ({ selection }: any) => {
-          if (!selection || cropping.current) return;
+        cap.onSelectionChange(async ({selection}:any) => {
+          if(!selection)return;const token=++seq;await new Promise(r=>setTimeout(r,60));if(seq!==token)return;
+          if (cropping.current) return;
           const scope = cap.forDocument("reader");
           const rects = scope.getHighlightRects();
           const exact = (await cap.getSelectedText("reader").toPromise()).join(
@@ -199,7 +200,7 @@ export function HeadlessPdf({
                   documentId="reader"
                   renderPage={({ pageIndex, width, height }) => (
                     <Rotate documentId="reader" pageIndex={pageIndex}><PagePointerProvider
-                      data-page={pageIndex + 1}
+                      onDragStart={(e:React.DragEvent)=>e.preventDefault()} data-page={pageIndex + 1}
                       documentId="reader"
                       pageIndex={pageIndex}
                       style={{
