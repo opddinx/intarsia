@@ -245,6 +245,13 @@ app.whenReady().then(() => {
       }
     })()`);
   });
+  ipcMain.handle("capture",async(e,url)=>{
+    trusted(e)
+    if(!browser?.getVisible()||browser.webContents.getURL()!==url)throw Error("hidden")
+    const image=await browser.webContents.capturePage()
+    if(browser.webContents.getURL()!==url)throw Error("changed")
+    return image.toDataURL()
+  })
   ipcMain.handle("web:open", async (e, url) => {
     trusted(e);
     const parsed = new URL(url);
@@ -286,6 +293,7 @@ app.whenReady().then(() => {
     trusted(e);
     if (!browser) return;
     if (!b) {
+      if(browser.webContents.isFocused())win.webContents.focus()
       browser.setVisible(false);
       return;
     }

@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("host", {
   backup: () => ipcRenderer.invoke("backup"),
+  capture:url=>ipcRenderer.invoke("capture",url),
   reveal: (a) => ipcRenderer.invoke("reveal", a),
   preview: (s, i) => ipcRenderer.invoke("preview", s, i),
   destroy: () => ipcRenderer.send("destroy"),

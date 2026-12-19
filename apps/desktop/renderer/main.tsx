@@ -24,6 +24,7 @@ type Anchor = {
   page?: number;
   rects?: Record<string, any[]>;
   image?: string;
+  original?:Anchor;
 };
 type Note = {
   id: string;
@@ -71,11 +72,11 @@ function App() {
     );
   }
   async function reveal(a: Anchor) {
-    await open(a.doc);
+    if(doc?.url!==a.doc.url||!a.doc.url)await open(a.doc);
     A(a);
     P(true);
     if (a.doc.url) {
-      if (!(await api.reveal(a))) E("位置を選び直してください");
+      if (!(await api.reveal(a))) E("位置を選び直してください");else E("");
       return;
     }
     let tries = 0;
@@ -174,19 +175,22 @@ function App() {
     await api.write("edges", next);
     Z(next);
   }
+  const [shot,setShot]=useState(""),[split,setSplit]=useState("")
+  const pdfDoc=docs.find(d=>!d.url)
+  useEffect(()=>()=>{if(split)URL.revokeObjectURL(split)},[split])
   const area = useRef<HTMLDivElement>(null),
     current = useRef("");
   const doc = docs.find((d) => d.id === id);
   function pick(s: any) {
     if (current.current !== doc?.id) return;
-    A({ ...s, id: crypto.randomUUID(), doc });
+    E('');A({ ...s, id: crypto.randomUUID(), doc });
     P(true);
   }
   function update(d: Doc) {
     D((ds) => [d, ...ds.filter((x) => x.id !== d.id)]);
   }
   async function open(d?: Doc) {
-    current.current = d?.id || "";
+    setSplit("");setShot("");current.current = d?.id || "";
     I(current.current);
     E("");
     A(null);
@@ -234,11 +238,9 @@ function App() {
   useEffect(() => {
     open(saved?.docs?.find((x: Doc) => x.id === saved.id));
     if(saved?.selection?.doc.id===saved?.id)A(saved?.selection);
-    api.location((url: string) =>
-      D((ds) =>
+    api.location((url: string) => {U(url);setShot("");return D((ds) =>
         ds.map((d) => (d.id === current.current && d.url ? { ...d, url } : d)),
-      ),
-    );
+      )});
   }, []);
   useEffect(
     () => () => {
@@ -260,13 +262,13 @@ function App() {
     const node = area.current!;
     const sync = () => {
       const { x, y, width, height } = node.getBoundingClientRect();
-      api.bounds(doc?.url && !error && width ? { x, y, width, height } : null);
+      api.bounds(doc?.url && !shot && width ? { x, y, width, height } : null);
     };
     const ro = new ResizeObserver(sync);
     ro.observe(node);
     sync();
     return () => ro.disconnect();
-  }, [doc, error, side, panel]);
+  }, [doc, error, side, panel,shot,split]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (e.isComposing) return;
@@ -318,6 +320,8 @@ function App() {
                 {["戻る", "進む", "再読込"][i]}
               </button>
             ))}
+            <button onClick={async()=>{try{setShot(shot?"":await api.capture(doc.url))}catch{E("取得できません")}}}>{shot?"解除":"切り抜き"}</button>
+            {pdfDoc&&<button onClick={async()=>setSplit(split?"":URL.createObjectURL(new Blob([await api.read(pdfDoc.id)],{type:"application/pdf"})))}>{split?"分割解除":"分割"}</button>}
             {address}
             <input
               placeholder="検索"
@@ -455,7 +459,20 @@ function App() {
             ))}
           </section>
         )}
+        {split&&pdfDoc&&<div className="reader"><HeadlessPdf src={split} rotation={0} zoom={.75} crop={false} select={s=>{A({...s,id:crypto.randomUUID(),doc:pdfDoc});P(true)}}/></div>}
         <div className="reader" ref={area}>
+          {shot&&<img src={shot} draggable={false} alt="範囲を選択" style={{width:"100%",height:"100%",cursor:"crosshair"}} onPointerDown={e=>{
+            const el=e.currentTarget,r=el.getBoundingClientRect(),x=e.clientX-r.x,y=e.clientY-r.y
+            el.setPointerCapture(e.pointerId)
+            el.onpointerup=end=>{
+              const u=Math.min(r.width,Math.max(0,end.clientX-r.x)),v=Math.min(r.height,Math.max(0,end.clientY-r.y))
+              const c=document.createElement("canvas"),sx=el.naturalWidth/r.width,sy=el.naturalHeight/r.height
+              c.width=Math.abs(x-u)*sx;c.height=Math.abs(y-v)*sy
+              if(c.width<2||c.height<2)return
+              c.getContext("2d")!.drawImage(el,Math.min(x,u)*sx,Math.min(y,v)*sy,c.width,c.height,0,0,c.width,c.height)
+              pick({exact:"",url:doc?.url,image:c.toDataURL()});setShot("")
+            }
+          }}/>}
           {!doc ? (
             <div className="empty">
               <button onClick={pdf}>PDFを開く</button>
@@ -512,6 +529,8 @@ function App() {
                         {a.doc.name} {a.page && "p." + a.page}
                       </button>
                       {a.exact.slice(0, 80)}
+                      {a.original&&<small>元の引用　{a.original.exact}</small>}
+                      {a.doc.url&&sel?.doc.url&&sel.id!==a.id&&<button onClick={()=>save({...active,refs:active.refs.map(r=>r.id===a.id?{...sel,original:r.original||r}:r)})}>ここに再接続</button>}
                       {a.image && <img width="160" src={a.image} />}
                     </div>
                   ))}
