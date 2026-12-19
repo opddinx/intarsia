@@ -23,6 +23,6 @@
 |T09|PASS|isolation.mjs 実記事の指示を翻訳として実ACPへ渡し、別セッション読取拒否、保存データ不変、図のHTTP・file拒否と受信0件、無限ループ停止を確認。MCPは非公開。|
 |T10|PASS|--screens --live とoffline.mjs --screensで1440/1024両テーマ、PDF200%、長い題名、Tab、Esc、Shift矢印、変換中キーイベントを確認。実IMEは未検証。reviewのwebは別描画の本文。|
 |T11|PASS|--outline でPDF埋込目次、文字サイズによる候補、Web見出し、引用元PDFを確認。関係種別変更、確認、再読込、原文復帰、章節編集保持と解除を検証。|
-|T12|NOT RUN|Windowsで復元と配布版起動成功。異常終了、DB更新、破損配置、macOS未検証|
+|T12|BLOCKED|Windowsでv1からv2への移行、破損配置隔離、保存後の強制終了、配置だけの初期化、PDFハッシュ一致、拡張停止を検証。両OSのCI結果待ち。|
 
 P0の[先行検証](decisions/000-p0-progress.md)に続いてHeadless版で選択と矩形を統合。単ページ例との網羅比較、100ページのp95と20回開閉の計測は未実施。npmで検証しpnpm運用は未確定。Windows/macOS CIは定義を追加、実行結果未確認。署名、再配布条件の最終確認は未実施。

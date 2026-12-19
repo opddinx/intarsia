@@ -1,0 +1,51 @@
+import {DatabaseSync} from 'node:sqlite'
+import {createHash} from 'node:crypto'
+import {mkdir,mkdtemp,readFile} from 'node:fs/promises'
+import {resolve} from 'node:path'
+import {once} from 'node:events'
+import assert from 'node:assert/strict'
+import {_electron as electron} from '@playwright/test'
+await mkdir('.local',{recursive:true})
+const profile=await mkdtemp(resolve('.local/recovery-'))
+const path=resolve(profile,'reader.sqlite')
+const pdf=resolve('tests/fixtures/projection.pdf')
+const hash=async file=>createHash('sha256').update(await readFile(file)).digest('hex')
+const original=await hash(pdf)
+const db=new DatabaseSync(path)
+db.exec("CREATE TABLE records(id TEXT PRIMARY KEY,value TEXT);PRAGMA user_version=1;INSERT INTO records VALUES('layout','{broken'),('edges','[]')")
+db.close()
+let app
+async function start(...args){
+ app=await electron.launch({args:['.','--user-data-dir='+profile,...args]})
+ const page=await app.firstWindow()
+ page.setDefaultTimeout(15000)
+ return page
+}
+try{
+ const p=await start()
+ await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]})},pdf)
+ await p.getByText('PDFを開く').click()
+ await p.locator('[data-page="1"] img').first().waitFor()
+ await p.getByText('メモ',{exact:true}).click()
+ await p.getByText('新規メモ').click()
+ await p.locator('[aria-label=メモ]').fill('確定済み')
+ await p.getByText('保存済み').waitFor()
+ const child=app.process()
+ const exited=once(child,'exit')
+ child.kill('SIGKILL')
+ await exited
+ const q=await start('--reset-layout','--safe-mode')
+ await q.getByText('PDFを開く').waitFor()
+ await q.getByText('メモ',{exact:true}).click()
+ await q.getByText('確定済み',{exact:true}).click()
+ assert.equal(await q.locator('[aria-label=メモ]').inputValue(),'確定済み')
+ await assert.rejects(q.evaluate(()=>window.host.preview('void 0','')),/拡張停止/)
+ assert.equal(await hash(pdf),original)
+ assert.equal(await hash(resolve(profile,original+'.pdf')),original)
+ const check=new DatabaseSync(path,{readOnly:true})
+ assert.equal(check.prepare('PRAGMA user_version').get().user_version,2)
+ assert.equal(check.prepare('SELECT count(*) AS n FROM invalid_layout').get().n,2)
+ assert.equal(check.prepare("SELECT value FROM records WHERE id='edges'").get().value,'[]')
+ check.close()
+ console.log('T12 recovery PASS',process.platform)
+}catch(error){console.error(error);process.exitCode=1}finally{await app?.close();process.exit(process.exitCode||0)}

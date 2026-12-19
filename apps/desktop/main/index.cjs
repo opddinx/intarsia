@@ -28,9 +28,18 @@ app.whenReady().then(() => {
   const db = new DatabaseSync(
     path.join(app.getPath("userData"), "reader.sqlite"),
   );
-  db.exec(
-    "CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY, value TEXT); PRAGMA user_version=1",
-  );
+  const version=db.prepare("PRAGMA user_version").get().user_version
+  if(version>2)throw Error("新しいバージョンで開いてください")
+  if(version<2)db.exec("BEGIN IMMEDIATE;CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS invalid_layout(value TEXT);PRAGMA user_version=2;COMMIT")
+  const layout=db.prepare("SELECT value FROM records WHERE id='layout'").get()
+  if(layout){
+    try{
+      const state=JSON.parse(layout.value)
+      if(process.argv.includes('--reset-layout')||!Array.isArray(state.docs)||state.docs.some(d=>!d||typeof d.id!=='string'||typeof d.name!=='string'||!(d.zoom>0)||d.outline&&!Array.isArray(d.outline))||state.selection&&!state.selection.doc)throw Error('layout')
+    }catch{
+      db.exec("BEGIN;INSERT INTO invalid_layout SELECT value FROM records WHERE id='layout';DELETE FROM records WHERE id='layout';COMMIT")
+    }
+  }
   const dir = app.getPath("userData");
   ipcMain.handle("read", async (e, id) => {
     trusted(e);

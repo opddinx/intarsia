@@ -1,3 +1,4 @@
+import "electron";
 import { cp, mkdir, mkdtemp, readFile, access } from "node:fs/promises";
 import { join, resolve, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
