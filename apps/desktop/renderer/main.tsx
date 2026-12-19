@@ -1,24 +1,42 @@
-import React,{useEffect,useRef,useState} from 'react';
-import {HeadlessPdf} from './HeadlessPdf';
-import {createRoot} from 'react-dom/client';
-import {PDFViewer as Viewer} from '@embedpdf/react-pdf-viewer';
-import wasmUrl from '@embedpdf/pdfium/pdfium.wasm?url';
-const PDFViewer=(props:React.ComponentProps<typeof Viewer>)=>location.hash==='#headless'?<HeadlessPdf src={props.config?.src??''}/>:<Viewer {...props} config={{...props.config,wasmUrl,worker:false,fontFallback:null,fonts:{ui:null,signature:null}}}/>;
-import {DockviewReact as Dockview,themeLight} from 'dockview-react';
-const DockviewReact=(props:React.ComponentProps<typeof Dockview>)=><Dockview {...props} theme={themeLight}/>;
-import 'dockview/dist/styles/dockview.css';
-import './style.css';
-declare global {interface Window {host:any}}
+import React,{useState,useEffect,useRef} from 'react'
+import {createRoot} from 'react-dom/client'
+import {HeadlessPdf} from './HeadlessPdf'
+import './style.css'
+declare global{interface Window{host:any}}
+const api=window.host
+type Doc={id:string,name:string,url?:string,page:number,zoom:number}
+const saved=await api.read('layout')
 function App(){
- const [doc,setDoc]=useState<{name:string;src:string}|null>(null),[url,setUrl]=useState(''),[web,setWeb]=useState(false),[selection,setSelection]=useState<any>(null),[error,setError]=useState('');
- const area=useRef<HTMLDivElement>(null);
- useEffect(()=>window.host.onSelection(setSelection),[]);
- useEffect(()=>{const update=()=>{const b=area.current?.getBoundingClientRect();window.host.bounds(web&&b?{x:b.x,y:b.y,width:b.width,height:b.height}:null)};const observer=new ResizeObserver(update);if(area.current)observer.observe(area.current);update();return()=>observer.disconnect()},[web]);
- async function openPdf(){try{const p=await window.host.openPdf();if(!p)return;if(doc)URL.revokeObjectURL(doc.src);setDoc({name:p.name,src:URL.createObjectURL(new Blob([p.data],{type:'application/pdf'}))});setWeb(false);setError('')}catch(e){setError(String(e))}}
- async function openWeb(e:React.FormEvent){e.preventDefault();try{await window.host.openWeb(url);setWeb(true);setError('')}catch(e){setError(String(e))}}
- return <><header><button onClick={openPdf}>開く</button><span className="tab">{web?url:doc?.name}</span><button onClick={()=>setSelection(null)}>ペインを閉じる</button></header>
- <nav><button onClick={()=>window.host.navigate('back')}>戻る</button><button onClick={()=>window.host.navigate('forward')}>進む</button><button onClick={()=>window.host.navigate('reload')}>再読込</button><form onSubmit={openWeb}><input aria-label="URL" placeholder="URL" value={url} onChange={e=>setUrl(e.target.value)}/><button>開く</button></form></nav>
- {error&&<div role="alert">{error}</div>}<main><div className="reader" ref={area}>{!web&&(doc?<PDFViewer key={doc.src} config={{src:doc.src,theme:{preference:'light'}}}/>:<div className="empty"><button onClick={openPdf}>PDFを開く</button><form onSubmit={openWeb}><input aria-label="開くURL" placeholder="https://" value={url} onChange={e=>setUrl(e.target.value)}/><button>開く</button></form></div>)}</div>
- {selection&&<aside className="dockview-theme-light"><DockviewReact components={{selection:()=> <section><p>{selection.url}</p><blockquote>{selection.exact}</blockquote><textarea aria-label="メモ" placeholder="メモ"/></section>}} onReady={({api})=>api.addPanel({id:'selection',component:'selection',title:'選択'})}/></aside>}</main></>
+ const [docs,D]=useState<Doc[]>(saved?.docs||[]),[id,I]=useState(''),[url,U]=useState(''),[src,S]=useState(''),[error,E]=useState(''),[sel,A]=useState<any>(),[side,L]=useState(false),[panel,P]=useState(false)
+ const area=useRef<HTMLDivElement>(null),current=useRef('')
+ const doc=docs.find(d=>d.id===id)
+ function pick(s:any){A({...s,id:crypto.randomUUID(),doc});P(true)}
+ function update(d:Doc){D(ds=>[d,...ds.filter(x=>x.id!==d.id)])}
+ async function open(d?:Doc){
+ current.current=d?.id||'';I(current.current);E('');A(null);S('');U(d?.url||'')
+ if(!d)return
+ update(d)
+ try{if(d.url){const name=await api.openWeb(d.url);if(current.current===d.id)update({...d,name:name||d.name})}
+ else{const bytes=await api.read(d.id);if(current.current===d.id)S(URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})))}}catch{E('資料を開けません。再試行してください')}
+ }
+ async function pdf(){const p=await api.openPdf();if(p)open({id:p.id,name:p.name,page:1,zoom:1})}
+ function web(e:React.FormEvent){e.preventDefault();try{open({id:crypto.randomUUID(),url:new URL(url).href,name:new URL(url).hostname,page:1,zoom:1})}catch{E('URLを確認してください')}}
+ useEffect(()=>{open(saved?.docs?.find((x:Doc)=>x.id===saved.id));api.location((url:string)=>D(ds=>ds.map(d=>d.id===current.current&&d.url?{...d,url}:d)))},[])
+ useEffect(()=>()=>{if(src)URL.revokeObjectURL(src)},[src])
+ useEffect(()=>{api.write('layout',{docs,id}).catch(()=>E('配置を保存できません'))},[docs,id])
+ useEffect(()=>api.onSelection((s:any)=>{if(doc?.url===s.url)pick(s)}),[doc])
+ useEffect(()=>{const node=area.current!
+ const sync=()=>{const {x,y,width,height}=node.getBoundingClientRect();api.bounds(doc?.url&&!error&&width?{x,y,width,height}:null)}
+ const ro=new ResizeObserver(sync);ro.observe(node);sync();return()=>ro.disconnect()},[doc,error,side,panel])
+ useEffect(()=>{function keys(e:KeyboardEvent){if(e.isComposing)return
+ if(e.key==='Escape'){A(null);P(false)}
+ if(e.ctrlKey||e.metaKey){if(e.key==='o')pdf();if(e.key==='l')open();if(e.key==='k')L(v=>!v)}}
+ window.addEventListener('keydown',keys);return()=>window.removeEventListener('keydown',keys)},[])
+ const address=<form onSubmit={web}><input autoFocus aria-label="URL" placeholder="https://" value={url} onChange={e=>U(e.target.value)}/><button>開く</button></form>
+ return <><header><button onClick={()=>L(!side)}>資料</button>{docs.map(d=><button key={d.id} aria-pressed={d.id===id} onClick={()=>open(d)}>{d.name}</button>)}<button onClick={()=>open()}>＋</button><span className="tab"/><button onClick={()=>P(!panel)}>{panel?'ペインを閉じる':'メモ'}</button></header>
+ <nav>{doc?.url?<>{['back','forward','reload'].map((x,i)=><button key={x} onClick={()=>api.navigate(x)}>{['戻る','進む','再読込'][i]}</button>)}{address}<input placeholder="検索" onKeyDown={e=>{if(e.key==='Enter')api.navigate('find:'+e.currentTarget.value)}}/></>:doc?<>{[.5,1,1.5,2].map(zoom=><button key={zoom} onClick={()=>update({...doc,zoom})}>{zoom*100}%</button>)}<button onClick={()=>update({...doc,zoom:(area.current!.clientWidth-48)/612})}>幅合わせ</button></>:null}{error}</nav>
+ <main>{side&&<section className="library">{docs.map(d=><div key={d.id}><button onClick={()=>open(d)}>{d.name}</button><button onClick={()=>{if(id===d.id)open();D(ds=>ds.filter(x=>x.id!==d.id))}}>×</button></div>)}</section>}
+ <div className="reader" ref={area}>{!doc?<div className="empty"><button onClick={pdf}>PDFを開く</button>{address}</div>:src?<HeadlessPdf key={src+doc.zoom} src={src} zoom={doc.zoom} select={pick}/>:null}</div>
+ {panel&&<aside><section><blockquote>{sel?.exact}</blockquote><textarea aria-label="メモ"/></section></aside>}</main></>
 }
-createRoot(document.getElementById('root')!).render(<App/>);
+createRoot(document.getElementById('root')!).render(<App/>)
