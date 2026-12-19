@@ -1,0 +1,20 @@
+import {mkdir} from 'node:fs/promises'
+export async function screens(app,p,state){
+ if(!process.argv.includes('--screens'))return
+ await mkdir('.local/screens',{recursive:true})
+ const win=await app.browserWindow(p)
+ const original=await win.evaluate(w=>w.getContentSize())
+ for(const [width,height] of [[1440,900],[1024,768]]){
+ await win.evaluate((w,[a,b])=>w.setContentSize(a,b),[width,height])
+ for(const colorScheme of ['light','dark']){
+ await p.emulateMedia({colorScheme})
+ await p.waitForTimeout(160)
+ if(state==='article'){
+ const bytes=await app.evaluate(async({webContents})=>(await webContents.getAllWebContents().find(w=>w.getURL().startsWith('http://127.0.0.1:')).capturePage()).toPNG().toString('base64'))
+ await (await import('node:fs/promises')).writeFile('.local/screens/web-'+width+'-'+colorScheme+'.png',Buffer.from(bytes,'base64'))
+ }
+ await p.screenshot({path:'.local/screens/'+state+'-'+width+'-'+colorScheme+'.png'})
+ }}
+ await p.emulateMedia({colorScheme:'light'})
+ await win.evaluate((w,[a,b])=>w.setContentSize(a,b),original)
+}

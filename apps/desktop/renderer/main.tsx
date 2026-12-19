@@ -207,7 +207,7 @@ function App() {
     D((ds) => [d, ...ds.filter((x) => x.id !== d.id)]);
   }
   async function open(d?: Doc) {
-    setSplit("");setShot("");current.current = d?.id || "";
+    setCrop(false);setSplit("");setShot("");current.current = d?.id || "";
     I(current.current);
     E("");
     A(null);
@@ -297,7 +297,7 @@ function App() {
     function keys(e: KeyboardEvent) {
       if (e.isComposing) return;
       if (e.key === "Escape") {
-        A(null);
+        setCrop(false);setShot("");A(null);
         P(false);
       }
       if (e.ctrlKey || e.metaKey) {
@@ -324,9 +324,9 @@ function App() {
   return (
     <>
       <header>
-        <button onClick={() => L(!side)}>資料</button>
+        <button aria-expanded={side} onClick={() => L(!side)}>資料</button>
         {docs.map((d) => (
-          <button key={d.id} aria-pressed={d.id === id} onClick={() => open(d)}>
+          <button title={d.name} key={d.id} aria-pressed={d.id === id} onClick={() => open(d)}>
             {d.name}
           </button>
         ))}
@@ -375,7 +375,7 @@ function App() {
             </button>
           </>
         ) : null}
-        {error}
+        {error&&<span role="alert">{error}</span>}
       </nav>
       <main>
         {side && (
@@ -554,8 +554,8 @@ function App() {
                       <button onClick={() => reveal(a)}>
                         {a.doc.name} {a.page && "p." + a.page}
                       </button>
-                      {a.exact.slice(0, 80)}
-                      {a.original&&<small>元の引用　{a.original.exact}</small>}
+                      {a.exact!==a.doc.name&&<div>{a.exact.slice(0,80)}</div>}
+                      {a.original&&<small style={{display:"block"}}>元の引用　{a.original.exact}</small>}
                       {a.doc.url&&sel?.doc.url&&sel.id!==a.id&&<button onClick={()=>save({...active,refs:active.refs.map(r=>r.id===a.id?{...sel,original:r.original||r}:r)})}>ここに再接続</button>}
                       {a.image && <img width="160" src={a.image} />}
                     </div>

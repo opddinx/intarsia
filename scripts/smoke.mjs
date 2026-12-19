@@ -1,3 +1,4 @@
+import {screens} from './screens.mjs'
 import { resolve } from "node:path";
 import { _electron as electron } from "@playwright/test";
 import { createServer } from "node:http";
@@ -27,6 +28,9 @@ try {
     if (m.type() === "error") console.log("renderer:", m.text());
   });
   await page.getByRole("button", { name: "PDFを開く", exact: true }).waitFor();
+  await screens(app,page,'initial')
+  await page.keyboard.press('Tab')
+  if(!await page.evaluate(()=>document.activeElement.matches(':focus-visible')))throw Error('focus')
   await mkdir("docs/evidence", { recursive: true });
   await page.screenshot({ path: ".local/p1-initial.png" });
   await page
@@ -53,10 +57,12 @@ try {
       `(()=>{const text=document.querySelector('p').firstChild;const range=document.createRange();range.setStart(text,2);range.setEnd(text,3);getSelection().removeAllRanges();getSelection().addRange(range);dispatchEvent(new MouseEvent('mouseup'));})()`,
     );
   });
+  await screens(app,page,'article')
   if (process.argv.includes("--live")) {
     await page.getByText("訳す").click();
     await page.getByText("Codexに送信").click();
     await page.locator("article").waitFor({ timeout: 45000 });
+    await screens(app,page,"translation")
     console.log("ACP", await page.locator("article p").innerText());
   }
   await page.getByText("新規メモ").click();
@@ -74,6 +80,7 @@ try {
     await cite.click()
     await page.getByText("位置を選び直してください",{exact:false}).first().waitFor()
   }
+  await screens(app,page,'missing')
   await mutate("getSelection().selectAllChildren(document.querySelector('h1'));dispatchEvent(new MouseEvent('mouseup'))")
   await page.getByText("ここに再接続").click()
   await page.getByText("元の引用　J").waitFor()
@@ -89,6 +96,7 @@ try {
   await page.getByText("PDFを開く").click();
   let img = page.locator('[data-page="1"] img').first();
   await img.waitFor({ timeout: 5000 });
+  await screens(app,page,'pdf')
   const b = await img.boundingBox();
   await page.waitForTimeout(500);
   await page.mouse.move(b.x + 51, b.y + 132);
@@ -110,6 +118,7 @@ try {
   for(const z of [.5,2,1]){
     await page.getByText(z*100+'%',{exact:true}).click()
     await page.waitForFunction(z=>Math.abs((document.querySelector('[data-page="1"]')?.clientWidth||0)-612*z)<1,z)
+    if(z===2)await screens(app,page,'zoom')
     const actual=await measure(page)
     if(actual.some((x,i)=>Math.abs(x-base[i]*z)>2))throw Error('scale '+actual)
   }
@@ -120,6 +129,12 @@ try {
     const expected=[[l,t,r,b],[792-b,l,792-t,r],[612-r,792-b,612-l,792-t],[t,612-r,b,612-l]][i%4]
     const actual=await measure(page)
     if(actual.some((x,j)=>Math.abs(x-expected[j])>2))throw Error('rotation '+actual)
+  }
+  if(process.argv.includes("--screens")){
+    const field=page.locator('[aria-label=指示]')
+    await field.fill('変換中')
+    await field.dispatchEvent('keydown',{key:'Enter',ctrlKey:true,isComposing:true})
+    if(await page.getByText("停止",{exact:true}).count())throw Error("IME")
   }
   await page.getByText("ペインを閉じる").click()
   await app.close()
@@ -271,6 +286,7 @@ try {
   await page.getByText("最初の2件を結ぶ").click();
   await page.getByText("未確認").click();
   await page.getByText("確認済み").waitFor();
+  await screens(app,page,"graph")
   await page.screenshot({ path: ".local/graph.png" });
   const parent = profile + "-backup";
   await mkdir(parent);
@@ -331,9 +347,14 @@ try {
       throw Error("wrong clone input");
     console.log("Web reuse PASS");
   }
-  await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[process.cwd()+'/.local/raster.pdf']})})
+  const long=resolve('.local/'+ '長い論文題名'.repeat(15)+'.pdf')
+  await writeFile(long,await readFile('.local/raster.pdf'))
+  await app.evaluate(({dialog},long)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[long]})},long)
   await restored.getByText('＋',{exact:true}).click()
   await restored.getByText('PDFを開く').click()
+  const tab=restored.locator('header button[aria-pressed=true]')
+  await tab.waitFor()
+  if(!await tab.evaluate(el=>el.title.length>60&&el.scrollWidth>el.clientWidth))throw Error('long title')
   const raster=restored.locator('[data-page="1"] img').first()
   await raster.waitFor({timeout:5000})
   await restored.getByText('矩形',{exact:true}).click()
@@ -364,6 +385,16 @@ try {
   await restored.mouse.move(xy.x+10,xy.y+10);await restored.mouse.down();await restored.mouse.move(xy.x+170,xy.y+90);await restored.mouse.up()
   await restored.locator('blockquote img').waitFor()
   console.log('T03 local PASS')
+  await restored.locator("header").getByText("projection.pdf").click()
+  await restored.waitForTimeout(650)
+  await restored.bringToFront()
+  await restored.locator('[data-page="1"]').focus()
+  await restored.keyboard.press('ArrowRight')
+  await restored.keyboard.press('Shift+ArrowRight')
+  await restored.locator('blockquote').waitFor()
+  await restored.keyboard.press('Escape')
+  await restored.locator('aside').waitFor({state:'hidden'})
+  console.log("keyboard PASS")
   if(process.argv.includes('--public')){
     await restored.getByText('＋',{exact:true}).click()
     await restored.locator('[aria-label=URL]').fill('https://github.com/robots.txt')

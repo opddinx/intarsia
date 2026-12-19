@@ -146,6 +146,7 @@ export function HeadlessPdf({
     const timer=setInterval(()=>{const node=document.querySelector('[data-viewport]');if(node&&node.scrollHeight>node.clientHeight){node.scrollTop=restoreY;clearInterval(timer)}},100)
     return ()=>clearInterval(timer)
   },[restoreY])
+  const selection=React.useRef<any>(null)
   const cropping = React.useRef(crop);
   cropping.current = crop;
   const { engine, error } = usePdfiumEngine({
@@ -172,6 +173,7 @@ export function HeadlessPdf({
     <EmbedPDF
       onInitialized={async (registry) => {
         let seq=0;const cap = registry.getPlugin("selection")?.provides?.();
+        selection.current=cap.forDocument("reader");
         cap.enableForMode("pointerMode", { enableSelection: true });
         cap.onSelectionChange(async ({selection}:any) => {
           if(!selection)return;const token=++seq;await new Promise(r=>setTimeout(r,60));if(seq!==token)return;
@@ -205,6 +207,15 @@ export function HeadlessPdf({
                   documentId="reader"
                   renderPage={({ pageIndex, width, height }) => (
                     <Rotate documentId="reader" pageIndex={pageIndex}><PagePointerProvider
+                      tabIndex={0} aria-label={"ページ "+(pageIndex+1)+" 左右キーで移動、Shift併用で選択"}
+                      onKeyDown={(e:React.KeyboardEvent)=>{
+                        if(!["ArrowLeft","ArrowRight"].includes(e.key)||!selection.current)return
+                        e.preventDefault()
+                        const scope=selection.current,range=scope.getState().selection
+                        const previous=range?.end.page===pageIndex?range.end.index:-1
+                        const end={page:pageIndex,index:Math.max(0,previous+(e.key==="ArrowLeft"?-1:1))}
+                        scope.setSelection({start:e.shiftKey&&range?range.start:end,end})
+                      }}
                       onDragStart={(e:React.DragEvent)=>e.preventDefault()} data-page={pageIndex + 1}
                       documentId="reader"
                       pageIndex={pageIndex}

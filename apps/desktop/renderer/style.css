@@ -192,3 +192,16 @@ section {
     outline-color: #79cebd;
   }
 }
+nav button{flex-shrink:0}
+aside textarea[aria-label="メモ"]{font-size:15px;line-height:25px;min-height:120px}
+aside textarea[aria-label="指示"]{min-height:88px}
+aside section>div{margin-bottom:8px}
+aside details{margin-top:12px;border-top:1px solid #8886;padding-top:8px}
+aside summary{cursor:pointer}
+aside article{border-top:1px solid #8886;padding:12px 0}
+[data-page]:focus-visible{outline-offset:-2px}
+[role=alert]{white-space:nowrap}
+nav:empty{display:none}
+nav:empty+main{height:calc(100vh - 36px)}
+@media(max-width:1180px){aside{width:324px}.library{width:200px}}
+@media(prefers-color-scheme:dark){[role=alert]{color:#ffb4ab}}

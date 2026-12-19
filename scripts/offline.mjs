@@ -1,3 +1,4 @@
+import {screens} from './screens.mjs'
 import { _electron as electron } from '@playwright/test'
 import {cp,mkdtemp,readdir,mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -60,5 +61,5 @@ try{
  await live.locator('#sx').waitFor({timeout:5000})
  assert.equal(Number(await live.locator('#sx').textContent()),20)
  await host.waitForFunction(y=>Math.abs(document.querySelector('[data-viewport]')?.scrollTop-y)<2,offset)
- console.log('T08 PASS',offset)
+ await screens(app,host,'pinned');console.log('T08 PASS',offset)
 }finally{await app.close()}

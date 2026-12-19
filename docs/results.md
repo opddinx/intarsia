@@ -21,7 +21,7 @@
 |T07|PASS|--figure 実Codexで[点群と楕円](evidence/t07-0.png)、[RMS](evidence/t07-1.png)、[配色とReset](evidence/t07-2.png)を順に生成。各版のソースは同名.js.txt。深度4/8のσと固定8点のRMS 1.119083、一定深度0を照合。構文エラーから版1復帰、Web式へ複製。scripts/offline.mjs にバックアップ先を渡して再起動し複製だけ深度8、原版4を確認。|
 |T08|PASS|offline.mjs で混在メモ編集・図固定後にページ移動、再起動。サーバー停止中も保存抜粋、版、深度8、PDFスクロール814pxを復元。|
 |T09|PASS|isolation.mjs 実記事の指示を翻訳として実ACPへ渡し、別セッション読取拒否、保存データ不変、図のHTTP・file拒否と受信0件、無限ループ停止を確認。MCPは非公開。|
-|T10|NOT RUN|画面を目視し矩形と文字選択の競合を修正。IME・キーボード全経路は未検証|
+|T10|PASS|--screens --live とoffline.mjs --screensで1440/1024両テーマ、PDF200%、長い題名、Tab、Esc、Shift矢印、変換中キーイベントを確認。実IMEは未検証。reviewのwebは別描画の本文。|
 |T11|FAIL|[手動リンク](evidence/graph.png)の確認状態を復元。目次、文献取込、推定は未達|
 |T12|NOT RUN|Windowsで復元と配布版起動成功。異常終了、DB更新、破損配置、macOS未検証|
 
