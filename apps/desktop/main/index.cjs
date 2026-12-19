@@ -1,0 +1,29 @@
+const { app, BrowserWindow, WebContentsView, ipcMain, dialog, session } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs/promises');
+let win, browser;
+const root = path.join(__dirname, '../../../');
+app.whenReady().then(() => {
+  win = new BrowserWindow({ width:1440, height:900, title:'Intarsia', webPreferences:{ preload:path.join(__dirname,'../preload/host.cjs'), sandbox:true, contextIsolation:true, nodeIntegration:false }});
+  win.loadFile(path.join(root,'dist/index.html'));
+  win.webContents.setWindowOpenHandler(() => ({action:'deny'}));
+  const trusted = e => { if(e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame) throw Error('DENIED'); };
+  ipcMain.handle('pdf:open', async e => { trusted(e); const result = await dialog.showOpenDialog(win,{filters:[{name:'PDF',extensions:['pdf']}],properties:['openFile']}); if(result.canceled) return null; const file=result.filePaths[0]; const data=await fs.readFile(file); if(data.length>100*1024*1024) throw Error('PDF exceeds 100 MB'); return {name:path.basename(file),data:new Uint8Array(data)}; });
+  ipcMain.handle('web:open',async(e,url)=> { trusted(e); const parsed=new URL(url); if(!['https:','http:'].includes(parsed.protocol)||parsed.username||parsed.password) throw Error('DENIED');
+    if(!browser){
+      const partition=session.fromPartition('persist:reading');
+      partition.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
+      partition.setPermissionCheckHandler(()=>false);
+      partition.on('will-download',e=>e.preventDefault());
+      browser=new WebContentsView({webPreferences:{session:partition,preload:path.join(__dirname,'../preload/web.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
+      browser.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+      browser.webContents.on('will-navigate',(e,u)=>{if(!/^https?:/.test(u))e.preventDefault();});
+      win.contentView.addChildView(browser);
+    }
+    await browser.webContents.loadURL(parsed.href); return browser.webContents.getTitle();
+  });
+  ipcMain.on('web:bounds',(e,b)=>{trusted(e); if(!browser)return; if(!b){browser.setVisible(false);return;} const {width,height}=win.getContentBounds(); if(![b.x,b.y,b.width,b.height].every(Number.isFinite))return; browser.setBounds({x:Math.max(0,Math.round(b.x)),y:Math.max(0,Math.round(b.y)),width:Math.max(0,Math.min(width,Math.round(b.width))),height:Math.max(0,Math.min(height,Math.round(b.height)))});browser.setVisible(true);});
+  ipcMain.on('web:selection',(e,s)=>{if(e.sender!==browser?.webContents||e.senderFrame!==browser.webContents.mainFrame)return; if(typeof s?.exact!=='string'||s.exact.length>16000)return; win.webContents.send('selection',{...s,url:e.sender.getURL(),kind:'web'});});
+  ipcMain.handle('web:navigate',(e,action)=>{trusted(e);if(!browser)return; if(action==='reload')browser.webContents.reload(); if(action==='back'&&browser.webContents.navigationHistory.canGoBack())browser.webContents.navigationHistory.goBack(); if(action==='forward'&&browser.webContents.navigationHistory.canGoForward())browser.webContents.navigationHistory.goForward();});
+});
+app.on('window-all-closed',()=>app.quit());

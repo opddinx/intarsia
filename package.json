@@ -1,0 +1,40 @@
+{
+  "name": "intarsia",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "electron .",
+    "build": "vite build --base=./",
+    "typecheck": "tsc",
+    "fixtures": "node scripts/fixtures.mjs",
+    "test": "node scripts/smoke.mjs"
+  },
+  "main": "apps/desktop/main/index.cjs",
+  "devDependencies": {
+    "@agentclientprotocol/codex-acp": "2.16.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "electron": "45.8.2",
+    "pdf-lib": "1.17.1",
+    "pnpm": "12.30.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.15.0",
+    "@embedpdf/react-pdf-viewer": "2.15.1",
+    "@modelcontextprotocol/ext-apps": "2.2.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@mozilla/readability": "0.6.0",
+    "dockview": "8.11.1",
+    "dockview-react": "8.11.1",
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  }
+}
