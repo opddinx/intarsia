@@ -63,6 +63,21 @@ try {
   await page.locator("textarea[aria-label=メモ]").fill("検証用メモ");
   await page.getByText("保存済み").waitFor();
   await page.screenshot({ path: ".local/p1-web-selection.png" });
+  const mutate=code=>app.evaluate(({webContents},code)=>webContents.getAllWebContents().find(w=>w.getURL().startsWith('http://127.0.0.1:')).executeJavaScript(code),code)
+  const cite=page.locator('aside').getByText('Projection notes',{exact:true}).first()
+  await mutate("document.body.prepend('added');getSelection().removeAllRanges()")
+  await cite.click()
+  await page.waitForTimeout(200)
+  if(await mutate("getSelection().toString()")!=="J")throw Error('shift')
+  for(const change of ["document.body.innerHTML+=document.body.innerHTML","document.querySelectorAll('p').forEach(p=>p.remove())"]){
+    await mutate(change)
+    await cite.click()
+    await page.getByText("位置を選び直してください",{exact:false}).first().waitFor()
+  }
+  await mutate("getSelection().selectAllChildren(document.querySelector('h1'));dispatchEvent(new MouseEvent('mouseup'))")
+  await page.getByText("ここに再接続").click()
+  await page.getByText("元の引用　J").waitFor()
+  console.log("T04 PASS")
   await page.getByRole("button", { name: "ペインを閉じる" }).click();
   await app.evaluate(({ dialog }) => {
     dialog.showOpenDialog = async () => ({
