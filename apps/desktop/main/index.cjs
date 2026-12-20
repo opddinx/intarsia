@@ -38,10 +38,12 @@ app.whenReady().then(() => {
     .prepare("SELECT value FROM records WHERE id='layout'")
     .get();
   if (layout) {
+    let library=[];
     try {
       const state = JSON.parse(layout.value);
+      if(Array.isArray(state?.docs))library=state.docs.filter(d=>d&&typeof d.name==="string"&&typeof d.id==="string"&&(!d.url?/^[a-f0-9]{64}$/.test(d.id):typeof d.url==="string"&&/^https?:/.test(d.url))).map(d=>({id:d.id,name:d.name,url:d.url,outline:Array.isArray(d.outline)?d.outline.filter(o=>typeof o?.title==="string"&&Number.isInteger(o.page)):undefined,page:1,zoom:1}))
       if (
-        process.argv.includes("--reset-layout") ||
+        process.argv.includes("--reset-layout") || library.length!==state.docs.length ||
         !Array.isArray(state.docs) ||
         state.docs.some(
           (d) =>
@@ -49,15 +51,17 @@ app.whenReady().then(() => {
             typeof d.id !== "string" ||
             typeof d.name !== "string" ||
             !(d.zoom > 0) ||
-            (d.outline && !Array.isArray(d.outline)),
+            (d.outline && (!Array.isArray(d.outline)||d.outline.some(o=>typeof o?.title!=="string"||!Number.isInteger(o.page)))),
         ) ||
-        (state.selection && !state.selection.doc)
+        (state.selection && (!state.selection.doc||typeof state.selection.exact!=="string"||state.selection.rects&&Object.values(state.selection.rects).some(list=>!Array.isArray(list))))
       )
         throw Error("layout");
     } catch {
       db.exec(
-        "BEGIN;INSERT INTO invalid_layout SELECT value FROM records WHERE id='layout';DELETE FROM records WHERE id='layout';COMMIT",
+        "BEGIN;INSERT INTO invalid_layout SELECT value FROM records WHERE id='layout';DELETE FROM records WHERE id='layout';",
       );
+      db.prepare("INSERT INTO records VALUES ('layout',?)").run(JSON.stringify({docs:library,id:"",offset:0}))
+      db.exec("COMMIT")
     }
   }
   const dir = app.getPath("userData");
@@ -203,7 +207,7 @@ app.whenReady().then(() => {
       .catch(() => {});
   });
   let task;
-  ipcMain.handle("ask", async (e, text, images) => {
+  ipcMain.handle("ask", async (e, text, images, receipt=false) => {
     trusted(e);
     if (
       task ||
@@ -228,7 +232,10 @@ app.whenReady().then(() => {
         !agent.capabilities.agentCapabilities.promptCapabilities.image
       )
         throw Error("画像非対応");
-      return await agent.prompt(text, images);
+      let digest
+      const answer=await agent.prompt(text,images,blocks=>{if(receipt)digest=require("node:crypto").createHash("sha256").update(JSON.stringify(blocks)).digest("hex")})
+      if(ticket.cancelled)throw Error("停止しました")
+      return receipt?{answer,digest}:answer
     } finally {
       ticket.agent?.close();
       task = null;

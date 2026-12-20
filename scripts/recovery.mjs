@@ -48,6 +48,8 @@ try {
   await exited;
   const q = await start("--reset-layout", "--safe-mode");
   await q.getByText("PDFを開く").waitFor();
+  await q.locator('header').getByText('projection.pdf').waitFor()
+  assert.equal((await q.evaluate(()=>window.host.read("layout"))).docs.length,1)
   await q.getByText("メモ", { exact: true }).click();
   await q.getByText("確定済み", { exact: true }).click();
   assert.equal(await q.locator("[aria-label=メモ]").inputValue(), "確定済み");

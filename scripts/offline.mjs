@@ -97,6 +97,27 @@ try {
     offset,
   );
   await screens(app, host, "pinned");
+  const go=async page=>{
+    const field=host.locator('input[aria-label="ページ"]')
+    await field.fill(String(page))
+    await field.press('Enter')
+    await host.waitForFunction(n=>document.querySelector('[data-page="'+n+'"]').getBoundingClientRect().y<110,page)
+  }
+  for(const page of [2,1]){
+    await go(page)
+    await host.locator('[data-page="'+page+'"]').focus()
+    await host.keyboard.press("ArrowRight")
+    await host.keyboard.press("Shift+ArrowRight")
+    await host.locator('blockquote').waitFor()
+    await host.getByText('新規メモ').click()
+    await host.locator('[aria-label=メモ]').fill("page"+page)
+    await host.getByText('保存済み').waitFor()
+  }
+  await go(2)
+  await host.waitForFunction(()=>document.querySelector('[aria-label=メモ]').value==='page2')
+  await host.getByText('固定 · 保存後のメモ').click()
+  await go(1)
+  assert.equal(await host.locator('[aria-label=メモ]').inputValue(),'保存後のメモ')
   console.log("T08 PASS", offset);
 } finally {
   await app.close();

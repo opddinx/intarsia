@@ -60,9 +60,9 @@ export async function connectAgent(cwd, onText = () => {}) {
     });
     return {
       capabilities,
-      async prompt(text, images = []) {
+      async prompt(text, images = [], onSend=()=>{}) {
         output = "";
-        await connection.agent.request("session/prompt", {
+        const payload={
           sessionId: session.sessionId,
           prompt: [
             { type: "text", text },
@@ -72,7 +72,9 @@ export async function connectAgent(cwd, onText = () => {}) {
               data,
             })),
           ],
-        });
+        };
+        onSend(payload.prompt);
+        await connection.agent.request("session/prompt",payload);
         if (!output.trim()) throw Error("応答なし");
         return output;
       },
