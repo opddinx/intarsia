@@ -242,6 +242,60 @@ try {
     if (actual.some((x, j) => Math.abs(x - expected[j]) > 2))
       throw Error("rotation " + actual);
   }
+  if (process.argv.includes("--windows-ime")) {
+    const field = page.locator("[aria-label=指示]");
+    await app.evaluate(({ BrowserWindow, app }) => {
+      const w = BrowserWindow.getAllWindows()[0];
+      w.setAlwaysOnTop(true);
+      w.focus();
+    });
+    await page.bringToFront();
+    await field.click();
+    await field.fill("");
+    await field.focus();
+    await field.evaluate((el) => {
+      el.addEventListener(
+        "compositionstart",
+        () => (el.dataset.started = "yes"),
+      );
+      el.addEventListener(
+        "compositionend",
+        (e) => (el.dataset.committed = e.data),
+      );
+    });
+    const { execFile } = await import("node:child_process");
+    const { promisify } = await import("node:util");
+    await promisify(execFile)(
+      "uv.exe",
+      [
+        "run",
+        "--no-project",
+        "--offline",
+        "scripts/ime.py",
+        String(await app.evaluate(() => process.pid)),
+        String(
+          await app.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows()[0]
+              .getNativeWindowHandle()
+              .readUInt32LE(),
+          ),
+        ),
+      ],
+      { windowsHide: true },
+    );
+    await page.waitForTimeout(350);
+    console.log(
+      "IME field",
+      await field.inputValue(),
+      await field.getAttribute("data-committed"),
+    );
+    assert.equal(await field.getAttribute("data-started"), "yes");
+    assert.equal(await field.getAttribute("data-committed"), "変換");
+    assert.equal(await field.inputValue(), "変換");
+    assert.equal(await page.getByText("停止", { exact: true }).count(), 0);
+    await page.screenshot({ path: "docs/evidence/windows-ime.png" });
+    console.log("Windows IME PASS");
+  }
   if (process.argv.includes("--screens")) {
     const field = page.locator("[aria-label=指示]");
     await field.fill("");
