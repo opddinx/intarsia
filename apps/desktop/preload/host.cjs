@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld("host", {
   read: (id) => ipcRenderer.invoke("read", id),
   write: (id, v) => ipcRenderer.invoke("write", id, JSON.stringify(v)),
   location: (fn) => ipcRenderer.on("location", (_, url, id) => fn(url, id)),
+  importPdf: (name, bytes) => ipcRenderer.invoke("pdf:import", name, bytes),
   openPdf: () => ipcRenderer.invoke("pdf:open"),
   closeWeb: (id) => ipcRenderer.send("web:close", id),
   openWeb: (url, id) => ipcRenderer.invoke("web:open", url, id),

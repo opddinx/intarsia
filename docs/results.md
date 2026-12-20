@@ -84,3 +84,7 @@ node --test tests/agent.test.mjs は認証不要の別プロセスで同じACP�
 ### 1.1
 
 Windowsで node scripts/smoke.mjs --commands を実行。実記事側とホスト側のCtrl+K、Esc、URL検索後のEnterとフォーカスを確認。[コマンド画面](evidence/commands.png)でWeb面との重なりを確認。OSタイトルバー、タブ、初回と復元、両テーマ・設定はT01/T10と設定試験参照。
+
+### 1.2
+
+Windows node scripts/smoke.mjs --pdf-nav でFileを含むドロップイベントから3ページを開き、[全文検索の強調](evidence/pdf-search.png)、前の位置、内部リンク、戻る・進むの順に2→1→2→1→2を確認。ファイル選択、資料タブ、矩形と目次はT01/T02/T11。

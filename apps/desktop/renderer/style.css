@@ -333,3 +333,7 @@ dialog [role="option"] {
   max-width: none;
   display: block;
 }
+button.internal:hover {
+  background: #17665e22;
+  outline: 1px solid #17665e;
+}

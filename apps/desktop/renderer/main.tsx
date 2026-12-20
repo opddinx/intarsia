@@ -302,6 +302,78 @@ function App() {
   const currentInit = useRef(false);
   const [from, setFrom] = useState<Anchor>();
   const [position, setPosition] = useState({ page: 1, total: 0 });
+  const tools = useRef<any>(null);
+  const [hit, setHit] = useState<any>(null);
+  const trail = useRef<{ past: number[]; future: number[] }>({
+    past: [],
+    future: [],
+  });
+  useEffect(() => {
+    trail.current = { past: [], future: [] };
+    setHit(null);
+  }, [id]);
+  function go(page: number, dir?: "past" | "future") {
+    if (!page || !jump.current) return;
+    const t = trail.current;
+    if (page !== position.page) {
+      t[dir === "past" ? "future" : "past"].push(position.page);
+      if (!dir) t.future = [];
+    }
+    jump.current(page);
+  }
+  const searchIndex = useRef(0);
+  async function findPdf(q: string, back: boolean) {
+    const request = ++searchIndex.current,
+      target = tools.current;
+    if (!target || !q.trim()) {
+      setHit(null);
+      return;
+    }
+    const results =
+      hit?.q === q ? hit.results : (await target.search(q)).results;
+    if (request !== searchIndex.current || target !== tools.current) return;
+    const index =
+      hit?.q === q && results.length
+        ? (hit.index + (back ? -1 : 1) + results.length) % results.length
+        : 0;
+    setHit({ q, results, index, ...results[index] });
+    if (results.length) go(results[index].pageIndex + 1);
+  }
+  useEffect(() => {
+    if (!hit?.rects) return;
+    const timer = setTimeout(
+      () =>
+        document
+          .querySelector("[data-match]")
+          ?.scrollIntoView({ block: "center" }),
+      120,
+    );
+    return () => clearTimeout(timer);
+  }, [hit]);
+  useEffect(() => {
+    const over = (e: DragEvent) => e.preventDefault();
+    const drop = async (e: DragEvent) => {
+      e.preventDefault();
+      const file = e.dataTransfer?.files[0];
+      if (!file) return;
+      try {
+        if (file.size > 100 * 1024 * 1024) throw Error();
+        const p = await api.importPdf(
+          file.name,
+          new Uint8Array(await file.arrayBuffer()),
+        );
+        open({ ...p, page: 1, zoom: 1 });
+      } catch {
+        E("100MB以下のPDFを選んでください");
+      }
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", drop);
+    };
+  });
   const jump = useRef<any>(null);
   function outline(items: any[], key = id) {
     D((ds) => ds.map((d) => (d.id === key ? { ...d, outline: items } : d)));
@@ -707,6 +779,18 @@ function App() {
           </>
         ) : doc ? (
           <>
+            <button
+              aria-label="前の位置"
+              onClick={() => go(trail.current.past.pop() || 0, "past")}
+            >
+              ←
+            </button>
+            <button
+              aria-label="次の位置"
+              onClick={() => go(trail.current.future.pop() || 0, "future")}
+            >
+              →
+            </button>
             <input
               type="number"
               aria-label="ページ"
@@ -722,7 +806,7 @@ function App() {
                   e.currentTarget.checkValidity() &&
                   e.currentTarget.value
                 )
-                  jump.current?.(Number(e.currentTarget.value));
+                  go(Number(e.currentTarget.value));
               }}
             />
             {position.total > 0 && <span>/ {position.total}</span>}
@@ -743,11 +827,42 @@ function App() {
             ))}
             <button
               onClick={() =>
-                update({ ...doc, zoom: (area.current!.clientWidth - 48) / 612 })
+                update({
+                  ...doc,
+                  zoom:
+                    (area.current!.clientWidth - 48) /
+                    (tools.current?.pages[position.page - 1]?.size[
+                      (doc.rotation || 0) % 2 ? "height" : "width"
+                    ] || 612),
+                })
               }
             >
               幅合わせ
             </button>
+            <input
+              aria-label="PDF検索"
+              placeholder="検索"
+              key={id}
+              onChange={() => {
+                searchIndex.current++;
+                setHit(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === "Enter")
+                  findPdf(e.currentTarget.value, e.shiftKey);
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setHit(null);
+                  e.currentTarget.value = "";
+                }
+              }}
+            />
+            {hit && (
+              <small>
+                {hit.results.length ? hit.index + 1 : 0}/{hit.results.length}
+              </small>
+            )}
           </>
         ) : null}
         {error && <span role="alert">{error}</span>}
@@ -810,9 +925,7 @@ function App() {
                   <div key={i} style={{ paddingLeft: 8 * (o.level || 0) }}>
                     <button
                       onClick={() =>
-                        doc.url
-                          ? api.headings(doc.url, o.page - 1)
-                          : jump.current?.(o.page)
+                        doc.url ? api.headings(doc.url, o.page - 1) : go(o.page)
                       }
                     >
                       {o.guess ? "候補 " : ""}
@@ -1051,6 +1164,9 @@ function App() {
           ) : src ? (
             <HeadlessPdf
               onPage={(page, total) => setPosition({ page, total })}
+              tools={tools}
+              go={go}
+              hit={hit}
               jump={jump}
               outline={doc.outline ? undefined : (items) => outline(items)}
               restoreY={saved?.id === id ? saved?.offset : 0}

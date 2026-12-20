@@ -46,6 +46,47 @@ try {
     if (m.type() === "error") console.log("renderer:", m.text());
   });
   await page.getByRole("button", { name: "PDFを開く", exact: true }).waitFor();
+  if (process.argv.includes("--pdf-nav")) {
+    await page.evaluate(
+      (bytes) => {
+        const dt = new DataTransfer();
+        dt.items.add(
+          new File([new Uint8Array(bytes)], "dropped.pdf", {
+            type: "application/pdf",
+          }),
+        );
+        window.dispatchEvent(new DragEvent("drop", { dataTransfer: dt }));
+      },
+      [...(await readFile("tests/fixtures/projection.pdf"))],
+    );
+    await page.getByText("dropped.pdf").waitFor();
+    const search = page.getByLabel("PDF検索");
+    const link = page.getByLabel("内部リンク 2");
+    await link.waitFor();
+    await search.fill("study - 2");
+    await search.press("Enter");
+    await page.locator("[data-match]").first().waitFor();
+    await page.screenshot({ path: "docs/evidence/pdf-search.png" });
+    const at = async (n) =>
+      page.waitForFunction(
+        (n) =>
+          document.querySelector('[aria-label="ページ"]').value === String(n),
+        n,
+        { timeout: 4000 },
+      );
+    await at(2);
+    await search.press("Escape");
+    await page.getByLabel("前の位置").click();
+    await at(1);
+    await link.click();
+    await at(2);
+    await page.getByLabel("前の位置").click();
+    await at(1);
+    await page.getByLabel("次の位置").click();
+    await at(2);
+    console.log("PDF navigation PASS");
+    await page.getByText("＋", { exact: true }).click();
+  }
   await screens(app, page, "initial");
   await page.keyboard.press("Tab");
   if (

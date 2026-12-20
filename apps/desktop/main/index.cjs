@@ -374,14 +374,29 @@ app.whenReady().then(() => {
       throw Error("PDF exceeds 100 MB");
     const data = await fs.readFile(file);
     if (data.length > 100 * 1024 * 1024) throw Error("PDF exceeds 100 MB");
+    return importPdf(path.basename(file), data);
+  });
+  ipcMain.handle("pdf:import", (e, name, bytes) => {
+    trusted(e);
+    if (
+      typeof name !== "string" ||
+      !(bytes instanceof Uint8Array) ||
+      bytes.length > 100 * 1024 * 1024
+    )
+      throw Error("Invalid input");
+    return importPdf(path.basename(name), Buffer.from(bytes));
+  });
+  async function importPdf(name, data) {
+    if (!data.subarray(0, 1024).includes(Buffer.from("%PDF-")))
+      throw Error("Invalid PDF");
     const id = require("node:crypto")
       .createHash("sha256")
       .update(data)
       .digest("hex");
     await fs.writeFile(path.join(dir, id + ".tmp"), data);
     await fs.rename(path.join(dir, id + ".tmp"), path.join(dir, id + ".pdf"));
-    return { id, name: path.basename(file), data: new Uint8Array(data) };
-  });
+    return { id, name };
+  }
   ipcMain.handle("reveal", async (e, a) => {
     trusted(e);
     if (!browser || browser.webContents.getURL() !== a.url) return false;

@@ -141,6 +141,9 @@ function Crop({
 export function HeadlessPdf({
   rotation,
   marks,
+  tools,
+  go,
+  hit,
   onPage,
   restoreY,
   outline,
@@ -150,6 +153,9 @@ export function HeadlessPdf({
   select,
   crop,
 }: {
+  tools?: React.MutableRefObject<any>;
+  go?: (page: number) => void;
+  hit?: any;
   onPage?: (page: number, total: number) => void;
   outline?: (items: any[]) => void;
   jump?: React.MutableRefObject<any>;
@@ -198,6 +204,7 @@ export function HeadlessPdf({
       window.removeEventListener("pointercancel", cancel, true);
     };
   }, []);
+  const [pages, setPages] = React.useState<any>(null);
   const selection = React.useRef<any>(null);
   const cropping = React.useRef(crop);
   cropping.current = crop;
@@ -241,12 +248,21 @@ export function HeadlessPdf({
               ?.provides?.()
               .forDocument("reader")
               .scrollToPage({ pageNumber, behavior: "instant" });
-        if (outline)
+        if (outline || tools)
           registry
             .getPlugin("document-manager")
             ?.provides?.()
             .onDocumentOpened(async ({ document: d }: any) => {
               if (!d) return;
+              if (tools) {
+                setPages(d);
+                tools.current = {
+                  pages: d.pages,
+                  search: (q: string) =>
+                    engine.searchAllPages(d, q).toPromise(),
+                };
+              }
+              if (!outline) return;
               const { bookmarks } = await engine.getBookmarks(d).toPromise();
               const flatten = (list: any[], level = 0): any[] =>
                 list.flatMap((b) => [
@@ -371,6 +387,26 @@ export function HeadlessPdf({
                           documentId="reader"
                           pageIndex={pageIndex}
                         />
+                        {!crop && pages && go && (
+                          <Links {...{ engine, pages, pageIndex, zoom, go }} />
+                        )}
+                        {hit?.pageIndex === pageIndex &&
+                          hit.rects.map((r: any, i: number) => (
+                            <span
+                              data-match
+                              key={i}
+                              style={{
+                                position: "absolute",
+                                left: r.origin.x * zoom,
+                                top: r.origin.y * zoom,
+                                width: r.size.width * zoom,
+                                height: r.size.height * zoom,
+                                pointerEvents: "none",
+                                background: "#ffc50088",
+                                zIndex: 6,
+                              }}
+                            />
+                          ))}
                         {marks?.[pageIndex]?.map((r, i) => {
                           const size = {
                             width: (rotation % 2 ? height : width) / zoom,
@@ -426,4 +462,44 @@ export function HeadlessPdf({
       </DocumentContent>
     </EmbedPDF>
   );
+}
+function Links({ engine, pages, pageIndex, zoom, go }: any) {
+  const [links, set] = React.useState<any[]>([]);
+  React.useEffect(() => {
+    let valid = true;
+    engine
+      .getPageAnnotations(pages, pages.pages[pageIndex])
+      .toPromise()
+      .then((list: any[]) => {
+        if (valid) set(list.filter((a) => a.type === 2));
+      })
+      .catch(() => {});
+    return () => {
+      valid = false;
+    };
+  }, [engine, pages, pageIndex]);
+  return links.map(({ rect, target }, i) => {
+    const n =
+      target?.destination?.pageIndex ?? target?.action?.destination?.pageIndex;
+    if (!Number.isInteger(n) || n < 0 || n >= pages.pages.length) return null;
+    return (
+      <button
+        className="internal"
+        aria-label={"内部リンク " + (n + 1)}
+        key={i}
+        style={{
+          position: "absolute",
+          left: rect.origin.x * zoom,
+          top: rect.origin.y * zoom,
+          width: rect.size.width * zoom,
+          height: rect.size.height * zoom,
+          zIndex: 8,
+          minHeight: 0,
+          padding: 0,
+          border: 0,
+        }}
+        onClick={() => go(n + 1)}
+      />
+    );
+  });
 }
