@@ -48,7 +48,9 @@ type Note = {
   id: string;
   body: string;
   refs: Anchor[];
-  figure?: { id: string; index: number; controls: (number | boolean)[] };
+  figure?: { id: string; index: number; controls: (number | boolean)[] | {
+    version: 1; keys: string[]; values: (number | boolean)[];
+  } };
   parent?: string;
   pinned?: boolean;
   deleted?: boolean;
@@ -297,7 +299,7 @@ function App() {
     (x.scope === "document"
       ? x.owner === id
       : x.scope === "collection"
-        ? x.group === docs.find((d) => d.id === id)?.collection
+        ? !!x.group && x.group === docs.find((d) => d.id === id)?.collection
         : true);
   const fig = figs.find((x) => x.id === fid && eligible(x)),
     code = fig?.versions[fig.index] || "";
@@ -476,6 +478,19 @@ function App() {
     pinned: boolean;
   };
   const [pair, setPair] = useState<Pair | null>(saved?.pair || null);
+  const [expanded, expand] = useState(false);
+  useEffect(() => expand(false), [pair?.id, id]);
+  function moveTab(from: string, to: string) {
+    D(list => {
+      const a = list.findIndex(d => d.id === from);
+      const b = list.findIndex(d => d.id === to);
+      if (a < 0 || b < 0 || a === b) return list;
+      const ordered = [...list];
+      ordered.splice(b, 0, ...ordered.splice(a, 1));
+      return ordered;
+    });
+  }
+  const currentIndex = docs.findIndex(d => d.id === id);
   const second = useRef<HTMLDivElement>(null);
   const secondY = useRef<number>(saved?.secondY || 0);
   const offsets = useRef<Record<string, number>>(saved?.offsets || {});
@@ -749,9 +764,7 @@ function App() {
           docs,
           id,
           pair,
-          secondY:
-            second.current?.querySelector("[data-viewport]")?.scrollTop ||
-            secondY.current,
+          secondY: secondY.current,
           offsets: {
             ...offsets.current,
             [id]:
@@ -768,10 +781,9 @@ function App() {
         })
         .catch(() => E("配置を保存できません"));
     const node = area.current?.parentElement;
-    const scroll = () => {
-      secondY.current =
-        second.current?.querySelector("[data-viewport]")?.scrollTop ??
-        secondY.current;
+    const scroll = (event: Event) => {
+      const viewport = second.current?.querySelector("[data-viewport]");
+      if (viewport && event.target === viewport) secondY.current = viewport.scrollTop;
       clearTimeout(timer);
       timer = window.setTimeout(saveLayout, 100);
     };
@@ -903,6 +915,10 @@ function App() {
     }
   }
   const commands: [string, string, () => void][] = [
+    ...(["左", "右"] as const).flatMap((dir, i): [string, string, () => void][] => {
+      const target = docs[currentIndex + (i ? 1 : -1)];
+      return doc && target ? [["タブを" + dir + "へ移動", "", () => moveTab(id, target.id)]] : [];
+    }),
     ["PDFを開く", "O", pdf],
     ["URLを入力", "L", focusUrl],
     ["資料一覧", "", () => L(true)],
@@ -1121,8 +1137,13 @@ function App() {
           <button
             title={d.name}
             key={d.id}
+            draggable
+            onDragStart={e => e.dataTransfer.setData("application/x-intarsia-tab", d.id)}
+            onDragOver={e => e.preventDefault()}
+            onDrop={e => moveTab(e.dataTransfer.getData("application/x-intarsia-tab"), d.id)}
             aria-pressed={d.id === id}
-            onClick={() => open(d)}
+            onDoubleClick={() => { if (pair) expand(v => !v); }}
+            onClick={() => { if (d.id !== id) open(d); }}
           >
             {d.name}
           </button>
@@ -1134,6 +1155,9 @@ function App() {
         )}
         {pair && (
           <>
+            <button onClick={() => expand(!expanded)}>
+              {expanded ? "分割に戻す" : "主画面を最大化"}
+            </button>
             <select
               aria-label="分割する資料"
               style={{ maxWidth: 120 }}
@@ -1752,6 +1776,23 @@ function App() {
         )}
         <div
           className="panes"
+          onDragOver={e => e.preventDefault()}
+          onDrop={e => {
+            const key = e.dataTransfer.getData("application/x-intarsia-tab");
+            const tab = docs.find(d => d.id === key);
+            if (!tab) return;
+            const box = e.currentTarget.getBoundingClientRect();
+            const x = (e.clientX - box.left) / box.width;
+            const y = (e.clientY - box.top) / box.height;
+            if (!doc || tab.url || Math.min(x, 1-x, y, 1-y) > 0.22) {
+              open(tab);
+              return;
+            }
+            const vertical = Math.min(y, 1-y) < Math.min(x, 1-x);
+            secondY.current = 0;
+            expand(false);
+            setPair({ id:key, vertical, reverse:(vertical ? y : x) > 0.5, pinned:false });
+          }}
           style={{
             flexDirection: pair?.vertical
               ? pair.reverse
@@ -1763,7 +1804,7 @@ function App() {
           }}
         >
           {split && pdfDoc && (
-            <div className="reader" ref={second}>
+            <div className="reader" ref={second} style={expanded ? {display:"none"} : undefined}>
               <HeadlessPdf
                 key={split}
                 restoreY={secondY.current}
@@ -1829,6 +1870,14 @@ function App() {
               <div className="empty">
                 <button onClick={pdf}>PDFを開く</button>
                 {address}
+                {docs.length > 0 && (
+                  <section className="recent" aria-label="最近の資料">
+                    <strong>最近の資料</strong>
+                    {docs.slice(0, 8).map(d =>
+                      <button key={d.id} title={d.name} onClick={() => open(d)}>{d.name}</button>
+                    )}
+                  </section>
+                )}
               </div>
             ) : src ? (
               <HeadlessPdf

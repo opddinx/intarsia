@@ -47,6 +47,10 @@ app.whenReady().then(() => {
   );
   const version = db.prepare("PRAGMA user_version").get().user_version;
   if (version > 3) throw Error("新しいバージョンで開いてください");
+  if (version < 3 && db.prepare("SELECT 1 FROM sqlite_master WHERE name='records'").get()) {
+    const copy = "before-v3-" + require("node:crypto").randomUUID() + ".sqlite";
+    db.prepare("VACUUM INTO ?").run(path.join(app.getPath("userData"), copy));
+  }
   if (version < 2)
     db.exec(
       "BEGIN IMMEDIATE;CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS invalid_layout(value TEXT);PRAGMA user_version=2;COMMIT",
@@ -236,7 +240,7 @@ app.whenReady().then(() => {
       type: "warning",
       message: "このライブラリを完全に削除しますか？",
       detail:
-        "資料の保存コピー、メモ、回答、図、設定を削除して終了します。原本、別のバックアップとWebサイトのデータは残ります。",
+        "資料の保存コピー、移行前の自動バックアップ、メモ、回答、図、設定を削除して終了します。原本、別のバックアップとWebサイトのデータは残ります。",
       buttons: ["取消", "完全に削除"],
       defaultId: 0,
       cancelId: 0,
@@ -273,6 +277,9 @@ app.whenReady().then(() => {
         )
           await fs.unlink(path.join(dir, file));
       }
+      for (const name of await fs.readdir(dir))
+        if (/^before-v3-[a-f0-9-]{36}\.sqlite$/.test(name))
+          await fs.unlink(path.join(dir, name));
       db.exec(
         "PRAGMA secure_delete=ON;BEGIN IMMEDIATE;DELETE FROM imported_pdfs;DELETE FROM anchors;DELETE FROM assets;DELETE FROM records;DELETE FROM invalid_layout;COMMIT;VACUUM",
       );
@@ -310,13 +317,15 @@ app.whenReady().then(() => {
       rendered?.image !== image
     )
       return null;
-    const values =
-      await preview.webContents.executeJavaScript("window.figureState");
+    const {values, keys} = await preview.webContents.executeJavaScript(
+      "({values:window.figureState, keys:window.figureKeys})");
     return Array.isArray(values) &&
+      Array.isArray(keys) && keys.length === values.length &&
+      keys.every(key => typeof key === "string" && key.length <= 128) &&
       values.length <= 64 &&
       values.every((v) => typeof v === "boolean" || Number.isFinite(v))
-      ? values
-      : [];
+      ? {version: 1, values, keys}
+      : null;
   });
   ipcMain.handle("preview", async (e, source, input, controls = [], image) => {
     trusted(e);

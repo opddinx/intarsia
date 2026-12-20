@@ -114,6 +114,8 @@ try {
     const offsets = () =>
       views().evaluateAll((ns) => ns.map((n) => n.scrollTop));
     assert.deepEqual(await offsets(), [200, 900]);
+    const layout = await page.evaluate(() => window.host.read("layout"));
+    assert.deepEqual([layout.secondY, layout.offset], [200, 900]);
     await page.screenshot({ path: "docs/evidence/split.png" });
     await app.close();
     app = await launch(profile);
@@ -130,11 +132,21 @@ try {
     );
     await action("分割解除");
     await views().nth(1).waitFor({ state: "detached" });
+    const tab = page.locator("header").getByRole("button", {name:"dropped.pdf"});
+    await tab.dragTo(page.locator(".panes"), {targetPosition:{x:12,y:180}});
+    await views().nth(1).waitFor();
+    await tab.dblclick();
+    await page.getByText("分割に戻す").click();
+    await views().first().waitFor();
+    await action("分割解除");
     await views()
       .first()
       .evaluate((node) => (node.scrollTop = 0));
     await at(1);
     console.log("split PASS");
+    await page.getByText("＋", { exact: true }).click();
+    await page.locator(".recent").getByText("dropped.pdf").click();
+    await page.locator('[data-page="1"] img').first().waitFor();
     await page.getByText("＋", { exact: true }).click();
   }
   await screens(app, page, "initial");
@@ -355,6 +367,18 @@ try {
   await page.getByText("PDFを開く").click();
   let img = page.locator('[data-page="1"] img').first();
   await img.waitFor({ timeout: 5000 });
+  if (process.argv.includes("--commands")) {
+    const tabs = page.locator("header button[draggable=true]");
+    const order = await tabs.allTextContents();
+    await tabs.first().dragTo(tabs.nth(1));
+    assert.deepEqual(await tabs.allTextContents(), [order[1], order[0], ...order.slice(2)]);
+    await page.keyboard.press("Control+k");
+    const field = page.getByLabel("操作と資料を検索");
+    await field.fill("タブを左へ移動");
+    await field.press("Enter");
+    await page.locator("dialog").waitFor({state:"detached"});
+    assert.deepEqual(await tabs.allTextContents(), order);
+  }
   await screens(app, page, "pdf");
   await img.evaluate((el) => el.decode());
   await page.waitForTimeout(500);

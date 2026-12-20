@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { once } from "node:events";
 import assert from "node:assert/strict";
@@ -50,6 +50,14 @@ async function start(...args) {
 }
 try {
   const p = await start();
+  await p.getByText("PDFを開く").first().waitFor();
+  const copies = (await readdir(profile)).filter(n => n.startsWith("before-v3-"));
+  assert.equal(copies.length, 1);
+  const before = new DatabaseSync(resolve(profile, copies[0]), {readOnly:true});
+  assert.equal(before.prepare("PRAGMA user_version").get().user_version, 1);
+  assert.equal(before.prepare("SELECT value FROM records WHERE id='layout'").get().value, "{broken");
+  assert.equal(before.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
+  before.close();
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({
       canceled: false,

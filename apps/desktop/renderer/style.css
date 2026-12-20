@@ -132,6 +132,24 @@ button[aria-pressed="true"],
   background: #17665e;
   color: white;
 }
+.empty .recent {
+  display: grid;
+  width: min(420px, 90%);
+  max-height: 42vh;
+  overflow: auto;
+  gap: 4px;
+}
+.empty .recent button {
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.empty .recent button:hover {
+  background: #438d8526;
+}
 header {
   background: #e8eae6;
 }

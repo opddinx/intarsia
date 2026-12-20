@@ -23,13 +23,13 @@ try {
   await click("メモ");
   await p.locator("summary").click();
   const code = p.getByLabel("ソース", { exact: true });
-  const first = 'document.body.innerHTML=\'<input type="range" value="42">\'';
+  const first = 'document.body.innerHTML=\'<input id="depth" type="range" value="42"><input id="focus" type="range" value="25">\'';
   await code.fill(first);
   const show = async () => {
     const event = app.waitForEvent("window", { timeout: 6000 });
     await click("仮表示");
     const w = await event;
-    const slider = w.frameLocator("iframe").locator("input");
+    const slider = w.frameLocator("iframe").locator("#depth");
     await slider.waitFor();
     return slider;
   };
@@ -54,15 +54,17 @@ try {
   assert.equal(await slider.inputValue(), "42");
   await slider.fill("61");
   await figure.waitForFunction(() => window.figureState?.[0] === 61);
-  await code.fill(first.replace("42", "43"));
+  await code.fill('document.body.innerHTML=\'<input id="focus" type="range" value="35"><input id="new" type="checkbox"><input id="depth" type="range" value="43">\'');
   const edited = await show();
   assert.equal(await edited.inputValue(), "61");
+  assert.equal(await edited.locator("xpath=../input[@id='focus']").inputValue(), "25");
   await click("適用");
   await p.getByText("版 2").waitFor();
   const restored = app.waitForEvent("window");
   await click("版 1");
   const w = await restored;
-  await w.frameLocator("iframe").locator("input").waitFor();
+  await w.frameLocator("iframe").locator("#depth").waitFor();
+  assert.equal(await w.frameLocator("iframe").locator("#depth").inputValue(), "61");
   assert.equal(await code.inputValue(), first);
   await click("図を管理");
   for (const scope of ["document", "collection", "global"]) {
@@ -71,6 +73,17 @@ try {
       (s) => window.host.read("widgets").then((ws) => ws[0]?.scope === s),
       scope,
     );
+    if (scope === "collection") {
+      await click("資料");
+      const group = p.getByLabel("コレクション", {exact:true});
+      const launch = p.getByRole("button", {name:"図 1", exact:true});
+      await launch.waitFor();
+      await group.fill("別分野");
+      await launch.waitFor({state:"detached"});
+      await group.fill("研究");
+      await launch.waitFor();
+      await click("資料");
+    }
   }
   await click("無効化");
   await p.getByText("有効化").waitFor();

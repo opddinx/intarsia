@@ -170,19 +170,37 @@ export function HeadlessPdf({
   select: (s: object) => void;
 }) {
   const slot = React.useId();
+  const { engine, error } = usePdfiumEngine({
+    wasmUrl,
+    worker: false,
+    fontFallback: null,
+  });
+  const initialY = React.useRef(restoreY);
   React.useEffect(() => {
-    if (!restoreY) return;
+    const target = initialY.current;
+    if (!engine || !target) return;
+    const root = document.getElementById(slot);
+    let tries = 0, stable = 0;
+    const stop = () => {
+      clearInterval(timer);
+      for (const event of ["pointerdown", "wheel", "keydown"])
+        root?.removeEventListener(event, stop, true);
+    };
     const timer = setInterval(() => {
-      const node = document
-        .getElementById(slot)
-        ?.querySelector("[data-viewport]");
-      if (node && node.scrollHeight > node.clientHeight) {
-        node.scrollTop = restoreY;
-        clearInterval(timer);
-      }
-    }, 100);
-    return () => clearInterval(timer);
-  }, [restoreY]);
+      if (++tries > 100) return stop();
+      const node = root?.querySelector("[data-viewport]");
+      if (!node || !root?.querySelector("[data-page]") || !node.clientHeight) return;
+      const y = Math.min(target, node.scrollHeight - node.clientHeight);
+      if (y <= 0) return;
+      if (Math.abs(node.scrollTop - y) >= 1) {
+        stable = 0;
+        node.scrollTop = y;
+      } else if (++stable >= 4) stop();
+    }, 50);
+    for (const event of ["pointerdown", "wheel", "keydown"])
+      root?.addEventListener(event, stop, true);
+    return stop;
+  }, [slot, engine]);
   const alive = React.useRef(true);
   React.useEffect(
     () => () => {
@@ -213,11 +231,6 @@ export function HeadlessPdf({
   const selection = React.useRef<any>(null);
   const cropping = React.useRef(crop);
   cropping.current = crop;
-  const { engine, error } = usePdfiumEngine({
-    wasmUrl,
-    worker: false,
-    fontFallback: null,
-  });
   const plugins = useMemo(
     () => [
       plugin(DocumentManagerPluginPackage, {

@@ -4,6 +4,9 @@ import { DatabaseSync } from "node:sqlite";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 const dir = await mkdtemp(resolve(".local/portable-"));
+const legacy = new DatabaseSync(resolve(dir, "reader.sqlite"));
+legacy.exec("CREATE TABLE records(id TEXT PRIMARY KEY,value TEXT);PRAGMA user_version=1");
+legacy.close();
 const original = await readFile("tests/fixtures/projection.pdf");
 const app = await electron.launch({ args: [".", "--user-data-dir=" + dir] });
 try {
@@ -59,6 +62,7 @@ try {
     dialog.showMessageBox = async () => ({ response: response++ });
   }, dir);
   assert.equal(await p.evaluate(() => window.host.purge()), false);
+  assert.ok((await readdir(dir)).some(n => n.startsWith("before-v3-")));
   await p.getByText("資料", { exact: true }).click();
   const closed = p.waitForEvent("close");
   await p.getByText("ライブラリを削除…").click();
@@ -69,6 +73,7 @@ try {
   assert.equal(db.prepare("SELECT count(*) AS n FROM records").get().n, 0);
   db.close();
   assert.ok(!(await readdir(dir)).some((n) => n.endsWith(".pdf")));
+  assert.ok(!(await readdir(dir)).some(n => n.startsWith("before-v3-")));
   assert.deepEqual(await readFile("tests/fixtures/projection.pdf"), original);
   assert.ok((await readdir(backup)).some((n) => n.endsWith(".pdf")));
   console.log("portable PASS");
