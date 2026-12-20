@@ -72,3 +72,7 @@ Windows、Core i9-10920X、100%表示。cd14ffaのビルドで各1回の予熱�
 ### 0.2
 
 Windows、100%、3ページ、各1回。node scripts/pdf-compare.mjs は先行比較の .local/ext-apps/examples/pdf-server/dist/mcp-app.html を使用。公式例2.2.0（pdfjs-dist 5.4.530）の実ビューに初期化とバイト取得のみテストホストで応答。初回テキスト層1498ms、左列2番目のJはDOM Range設定43ms、2500ms待っても選択通知なし。mcp-app.ts のselectionchangeは3文字以上に限定。単一レイヤーのためページ越え不可、往復後選択なし。矩形切り抜き・回転ボタンなし、回転指定の3ページも612×792。Electron全体628944 KiB。短い選択通知、連続表示と座標保存、矩形・回転UIの追加が必要。EmbedPDF 2.15.1は初回画像618ms、ドラッグ解放から引用26ms、594316 KiB。回転の逆変換はホストで補い境界と復帰をT01/T02で確認。初回の計測終点は異なる。公式例とEmbedPDFのMITには著作権・許諾文、PDF.jsのApache-2.0にはライセンス・該当NOTICE・変更表示を維持。公式例は配布せず、PDFiumとフォントの個別表示確認は配布前に残る。
+
+### 0.3
+
+Windowsで node scripts/dock.mjs を実行。比較用にDockview 8.11.1を実ホストで起動。横分割と幅712→512px、モーダルと別タブでネイティブ面の可視・フォーカスが共にfalse。復帰とSPA移動後に左段2番目のJをDOM Rangeで取得しURLを確認。製品の自由配置とは別試験。
