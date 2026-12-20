@@ -13,6 +13,8 @@ npm run build
 npm start
 ```
 
+Windowsではpnpm 12.30.1でも検証しました。別の作業フォルダーで `pnpm install --frozen-lockfile` を実行し、上の `npm run` と `npm start` を `pnpm run` と `pnpm start` に読み替えてください。
+
 型検査は `npm run typecheck`、統合試験は `npm test`。WindowsとmacOS向けの未署名フォルダーを作るには各OSで `node scripts/package.mjs --test` を実行します。.local 以下に出力し、その実行ファイルで統合試験を行います。両OSでCIの起動試験を実行しています。実Codexの検証環境はWindowsです。
 
 既存のCodexログインがある環境で `node scripts/smoke.mjs --live` と `node scripts/smoke.mjs --figure` を実行すると試験用抜粋と式画像を実際に送信します。後者は証跡画像を更新します。図の変更時はソースも送信します。ACPには読み取り専用を指定します。添付後に「今回だけMCPに見出し・前後64字を許可」を選ぶと、表示された範囲をその送信で追加取得できます。送信、資料切替、添付変更で許可は解除されます。メモ保存と原文移動には提案を確認してクリックする必要があります。外部プロセスのファイルアクセス全般を遮断した保証はありません。機密資料での使用は避けてください。
