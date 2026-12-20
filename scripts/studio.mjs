@@ -23,6 +23,12 @@ try {
     return slider;
   };
   const slider = await show();
+  await slider.fill("57");
+  const figure = app.windows().find((w) => w !== p);
+  await figure.waitForFunction(() => window.figureState?.[0] === 57, null, {
+    timeout: 3000,
+  });
+  await slider.fill("42");
   await click("適用");
   await p.getByText("版 1").waitFor();
   await code.fill(first.replace("42", "43"));

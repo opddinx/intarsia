@@ -128,3 +128,7 @@ Windows --reading 実Codexの7操作と4文字の再選択・親回答への移�
 ### 4.1
 
 Windows node scripts/studio.mjs で新規図の仮表示、適用、[42→43のソース差分](evidence/diff.png)、外部importのビルド拒否と旧表示42の維持を確認。diff 9.0.0、esbuildのメモリ内ビルド、DOM/SVG/Canvasに限定。実Codexの専用proposalsディレクトリは隔離保証に含めない。
+
+### 4.2
+
+WindowsでMCP Apps SDKのAppBridgeとAppを隔離フレーム間で接続。studio.mjs が42→57の状態通知を検査。offline.mjs で実生成図の入力・復元、T08 814px。出典移動はホストの出典ボタンから実行。esbuildの動的require代替を無効にしてisolation.mjsのHTTP・file・Node・停止・直前版保持を再確認。画面破棄時はpagehideで接続解除。

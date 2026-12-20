@@ -210,9 +210,8 @@ app.whenReady().then(() => {
       rendered?.image !== image
     )
       return null;
-    const values = await frame.executeJavaScript(
-      "Array.from(document.querySelectorAll('input[type=range],input[type=checkbox]')).slice(0,64).map(el=>el.type==='range'?Number(el.value):el.checked)",
-    );
+    const values =
+      await preview.webContents.executeJavaScript("window.figureState");
     return Array.isArray(values) &&
       values.length <= 64 &&
       values.every((v) => typeof v === "boolean" || Number.isFinite(v))
@@ -257,21 +256,25 @@ app.whenReady().then(() => {
       if (!w.isDestroyed()) w.destroy();
     });
     rendered = { source, input, image };
-    const html = isolatedHtml(
-      "window.selectionText=" +
-        JSON.stringify(input) +
-        ";window.selectionImage=" +
-        JSON.stringify(image ?? null) +
-        ";\n" +
-        artifact +
-        "\n;queueMicrotask(()=>{const values=" +
-        JSON.stringify(controls) +
-        ";document.querySelectorAll('input[type=range],input[type=checkbox]').forEach((el,i)=>{if(i>=values.length)return;if(el.type==='range')el.value=values[i];else el.checked=values[i];for(const type of ['input','change'])el.dispatchEvent(new Event(type,{bubbles:true}))})})",
+    const [client, host] = await Promise.all(
+      ["client", "host"].map((name) =>
+        fs.readFile(path.join(root, "dist", "bridge", name + ".js"), "utf8"),
+      ),
     );
+    const html = isolatedHtml(
+      client + "\n;window.mountFigure(()=>{\n" + artifact + "\n});",
+    );
+    const script =
+      "window.figureInput=" +
+      JSON.stringify({ text: input, image: image ?? null, controls }) +
+      ";window.figureHtml=" +
+      JSON.stringify(html) +
+      ";" +
+      host;
     const wrapper =
-      '<style>body{margin:0}iframe{border:none;width:100%;height:100%}</style><iframe sandbox="allow-scripts" srcdoc="' +
-      html.replaceAll("&", "&amp;").replaceAll('"', "&quot;") +
-      '"></iframe>';
+      '<style>body{margin:0}iframe{border:none;width:100%;height:100%}</style><iframe sandbox="allow-scripts"></iframe><script>' +
+      script.replace(/<\/script/gi, "<\\/script") +
+      "</script>";
     void w
       .loadURL("data:text/html;charset=utf-8," + encodeURIComponent(wrapper))
       .catch(() => {});

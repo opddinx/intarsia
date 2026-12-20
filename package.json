@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "electron .",
-    "build": "vite build --base=./",
+    "build": "vite build --base=./ && node scripts/bridge.mjs",
     "typecheck": "tsc",
     "fixtures": "node scripts/fixtures.mjs",
     "test": "node scripts/smoke.mjs"

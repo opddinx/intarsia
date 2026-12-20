@@ -16,6 +16,7 @@ export class WidgetHistory {
       target: "es2022",
       write: false,
       bundle: true,
+      define:{require:"undefined"},
       format: "iife",
       plugins: [
         {
