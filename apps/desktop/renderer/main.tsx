@@ -28,7 +28,7 @@ type Anchor = {
   id: string;
   doc: Doc;
   exact: string;
-  capturedAt?:number;
+  capturedAt?: number;
   page?: number;
   rects?: Record<string, any[]>;
   image?: string;
@@ -41,6 +41,7 @@ type Anchor = {
   headingPath?: string[];
 };
 type Note = {
+  revisions?: { text: string; at: number; origin: "回答" | "編集" }[];
   id: string;
   body: string;
   refs: Anchor[];
@@ -107,6 +108,21 @@ function App() {
     )
       return "";
     return selection.toString();
+  }
+  const [versions, showVersions] = useState("");
+  const editingSession = useRef("");
+  function editNote(note: Note, body: string, restore = false) {
+    const last = note.revisions || [];
+    const record = {
+      text: note.body,
+      at: Date.now(),
+      origin:
+        note.parent && !last.length ? ("回答" as const) : ("編集" as const),
+    };
+    const changed =
+      (editingSession.current !== note.id || restore) && body !== note.body;
+    editingSession.current = restore ? "" : note.id;
+    save({ ...note, body, revisions: changed ? [...last, record] : last });
   }
   const saveSeq = useRef(0);
   function save(n: Note) {
@@ -1287,7 +1303,8 @@ function App() {
                 crop={false}
                 select={(s) => {
                   const item = {
-                    exact:"",capturedAt: Date.now(),
+                    exact: "",
+                    capturedAt: Date.now(),
                     ...s,
                     id: crypto.randomUUID(),
                     doc: pdfDoc,
@@ -1728,7 +1745,8 @@ function App() {
                   <textarea
                     aria-label="メモ"
                     value={active.body}
-                    onChange={(e) => save({ ...active, body: e.target.value })}
+                    onBlur={() => (editingSession.current = "")}
+                    onChange={(e) => editNote(active, e.target.value)}
                   />
                   <small>{status}</small>
                   <button
@@ -1742,6 +1760,33 @@ function App() {
                   >
                     {active.pinned ? "固定解除" : "固定"}
                   </button>
+                  {!!active.revisions?.length && (
+                    <button
+                      aria-expanded={versions === active.id}
+                      onClick={() =>
+                        showVersions(versions === active.id ? "" : active.id)
+                      }
+                    >
+                      編集履歴
+                    </button>
+                  )}
+                  {versions === active.id &&
+                    active.revisions
+                      ?.slice()
+                      .reverse()
+                      .map((v, i) => (
+                        <div className="revision" key={i}>
+                          <small>
+                            {v.origin} · {new Date(v.at).toLocaleString()}
+                          </small>
+                          <p className="excerpt">{v.text}</p>
+                          <button
+                            onClick={() => editNote(active, v.text, true)}
+                          >
+                            この内容に戻す
+                          </button>
+                        </div>
+                      ))}
                   <button onClick={() => save({ ...active, deleted: true })}>
                     削除
                   </button>

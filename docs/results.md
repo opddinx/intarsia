@@ -120,3 +120,7 @@ Windows node scripts/smoke.mjs --probe --live で実Codexへ2回[再接続](evid
 ### 3.2
 
 Windows --reading。PDFを固定し、Webで訳を選んでもPDFが残り2件。解除して重複追加・除外後の[2資料のプレビュー](evidence/attachments.png)とACPブロックのSHA-256を照合。応答前の切替と停止後の件数もT05 PASS。分割時は他ペインの直近選択を明示添付できる。
+
+### 3.5
+
+Windows --reading 実Codexの7操作と4文字の再選択・親回答への移動を確認。node scripts/history.mjs <読解プロファイル> は保存済み実回答のDBを一時フォルダーへコピーし、[人手編集の履歴](evidence/history.png)、再起動、原回答への復帰、編集版の保持を検査。
