@@ -4,9 +4,12 @@ import { resolve } from "node:path";
 import { _electron as electron } from "@playwright/test";
 import { createServer } from "node:http";
 import { readFile, mkdir, readdir, writeFile } from "node:fs/promises";
+const embedded=createServer((q,r)=>{r.setHeader("Content-Type","text/html");r.end('<body style="background:#008866">External frame</body>')}).listen(0,'127.0.0.1')
+await new Promise(r=>embedded.once("listening",r))
 const server = createServer(async (_q, res) => {
   res.setHeader("Content-Type", "text/html");
-  res.end(await readFile("tests/fixtures/article.html"));
+  const article=await readFile("tests/fixtures/article.html","utf8")
+  res.end(article+'<iframe src="http://127.0.0.1:'+embedded.address().port+'/"></iframe><table>'+Array.from({length:120},(_,i)=>'<tr><td>Row '+i+'</td></tr>').join('')+'</table>');
 }).listen(0, "127.0.0.1");
 await new Promise((r) => server.on("listening", r));
 let app;
@@ -98,17 +101,19 @@ try {
   await cite.click();
   await page.waitForTimeout(200);
   if ((await mutate("getSelection().toString()")) !== "J") throw Error("shift");
+  assert.equal(await mutate("getSelection().anchorNode.parentElement===document.querySelector('p')&&getSelection().anchorOffset===2"),true)
   for (const change of [
     "document.body.innerHTML+=document.body.innerHTML",
     "document.querySelectorAll('p').forEach(p=>p.remove())",
   ]) {
-    await mutate(change);
+    await mutate("getSelection().removeAllRanges();"+change)
     await cite.click();
     await page
       .getByText("位置を選び直してください", { exact: false })
       .first()
       .waitFor();
   }
+  assert.equal(await mutate("getSelection().rangeCount"),0)
   await screens(app, page, "missing");
   await mutate(
     "document.body.innerHTML='<h1>Projection notes</h1><p>A point projects as (fx/z, fy/z).</p>';getSelection().selectAllChildren(document.querySelector('p'));dispatchEvent(new MouseEvent('mouseup'))",
@@ -297,7 +302,7 @@ try {
     console.log("T06 operations PASS");
     process.exitCode = 0;
     await app.close();
-    server.close();
+    server.close();embedded.close();
     process.exit(0);
   }
   await page.getByText("メモ", { exact: true }).click();
@@ -586,7 +591,7 @@ try {
     throw Error("invented text");
   console.log("T02 PASS");
   restored.setDefaultTimeout(5000);
-  await restored.locator("header").getByText("Projection notes").click();
+  await restored.locator("header").getByText("Projection notes").first().click();
   await restored.getByText("分割", { exact: true }).click();
   await restored.locator('[data-page="1"] img').first().waitFor();
   await app.evaluate(({ BrowserWindow }) =>
@@ -630,15 +635,25 @@ try {
   );
   await restored.getByText("再読込").click();
   await restored.waitForTimeout(600);
+  await webEval("document.querySelector('iframe').scrollIntoView({block:'start'});window.auditPage=123;void 0")
+  await restored.getByText("＋",{exact:true}).click()
+  await restored.locator('[aria-label=URL]').fill("http://127.0.0.1:"+server.address().port+"/other")
+  await restored.locator("form button").click()
+  await restored.locator('header button[aria-pressed=true]').filter({hasText:'Projection notes'}).waitFor()
+  await restored.locator("header button[aria-pressed=false]").filter({hasText:"Projection notes"}).click()
+  await restored.waitForTimeout(250)
+  const box=await app.evaluate(({webContents})=>webContents.getAllWebContents().find(w=>w.getURL().endsWith('/next')).executeJavaScript("window.auditPage===123&&document.querySelector('iframe').getBoundingClientRect().toJSON()"))
+  assert.ok(box)
   await restored.getByText("切り抜き").click();
   const capture = restored.getByAltText("範囲を選択");
   await capture.waitFor();
   const xy = await capture.boundingBox();
-  await restored.mouse.move(xy.x + 10, xy.y + 10);
+  await restored.mouse.move(xy.x+box.x+12,xy.y+box.y+64);
   await restored.mouse.down();
-  await restored.mouse.move(xy.x + 170, xy.y + 90);
+  await restored.mouse.move(xy.x+box.x+155,xy.y+box.y+104);
   await restored.mouse.up();
   await restored.locator("blockquote img").waitFor();
+  assert.ok(await restored.locator('blockquote img').evaluate(async el=>{await el.decode();const c=document.createElement('canvas');const ctx=c.getContext('2d');ctx.drawImage(el,0,0);const [r,g,b]=ctx.getImageData(3,3,1,1).data;return r<10&&g>120&&b>85}),"foreign frame pixels")
   console.log("T03 local PASS");
   await restored.locator("header").getByText("projection.pdf").click();
   await restored.waitForTimeout(650);
@@ -659,7 +674,7 @@ try {
     if (!/Projection/.test(await chapter.inputValue()))
       throw Error("inferred outline");
     await chapter.fill("修正済み");
-    await restored.locator("header").getByText("Projection notes").click();
+    await restored.locator("header").getByText("Projection notes").first().click();
     await chapter.waitFor();
     if ((await chapter.inputValue()) !== "Projection notes")
       throw Error("web heading");
@@ -759,5 +774,5 @@ try {
   );
 } finally {
   await app?.close();
-  server.close();
+  server.close();embedded.close();
 }

@@ -11,9 +11,9 @@ contextBridge.exposeInMainWorld("host", {
   stop: () => ipcRenderer.send("stop"),
   read: (id) => ipcRenderer.invoke("read", id),
   write: (id, v) => ipcRenderer.invoke("write", id, JSON.stringify(v)),
-  location: (fn) => ipcRenderer.on("location", (_, url) => fn(url)),
+  location: (fn) => ipcRenderer.on("location", (_, url,id) => fn(url,id)),
   openPdf: () => ipcRenderer.invoke("pdf:open"),
-  openWeb: (url) => ipcRenderer.invoke("web:open", url),
+  closeWeb:id=>ipcRenderer.send("web:close",id),openWeb: (url,id) => ipcRenderer.invoke("web:open", url,id),
   bounds: (b) => ipcRenderer.send("web:bounds", b),
   navigate: (action) => ipcRenderer.invoke("web:navigate", action),
   onSelection: (callback) => {

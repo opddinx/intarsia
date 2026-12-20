@@ -75,7 +75,7 @@ function App() {
     );
   }
   async function reveal(a: Anchor) {
-    if (doc?.url !== a.doc.url || !a.doc.url)
+    if (doc?.id!==a.doc.id||doc?.url !== a.doc.url || !a.doc.url)
       await open({
         ...a.doc,
         outline: docs.find((d) => d.id === a.doc.id)?.outline ?? a.doc.outline,
@@ -275,7 +275,7 @@ function App() {
     update(d);
     try {
       if (d.url) {
-        const name = await api.openWeb(d.url);
+        const name = await api.openWeb(d.url,d.id);
         if (!d.outline) outline(await api.headings(d.url), d.id);
         if (current.current === d.id)
           D((ds) =>
@@ -313,11 +313,10 @@ function App() {
   useEffect(() => {
     open(saved?.docs?.find((x: Doc) => x.id === saved.id));
     if (saved?.selection?.doc.id === saved?.id) A(saved?.selection);
-    api.location((url: string) => {
-      U(url);
-      setShot("");
+    api.location((url: string,tab:string) => {
+      if(current.current===tab){U(url);setShot("");A((s:any)=>s?.doc?.id===tab&&s.url!==url?null:s)}
       return D((ds) =>
-        ds.map((d) => (d.id === current.current && d.url ? { ...d, url } : d)),
+        ds.map((d) => (d.id === tab && d.url ? { ...d, url } : d)),
       );
     });
   }, []);
@@ -354,7 +353,7 @@ function App() {
   useEffect(
     () =>
       api.onSelection((s: any) => {
-        if (doc?.url === s.url) pick(s);
+        if (doc?.id===s.tab&&doc?.url === s.url) pick(s);
       }),
     [doc],
   );
@@ -362,7 +361,7 @@ function App() {
     const node = area.current!;
     const sync = () => {
       const { x, y, width, height } = node.getBoundingClientRect();
-      api.bounds(doc?.url && !shot && width ? { x, y, width, height } : null);
+      api.bounds(doc?.url && !shot && width ? { id:doc.id,x, y, width, height } : null);
     };
     const ro = new ResizeObserver(sync);
     ro.observe(node);
@@ -524,7 +523,7 @@ function App() {
                   <button onClick={() => open(d)}>{d.name}</button>
                   <button
                     onClick={() => {
-                      if (id === d.id) open();
+                      if (id === d.id) open();if(d.url)api.closeWeb(d.id);
                       D((ds) => ds.filter((x) => x.id !== d.id));
                     }}
                   >

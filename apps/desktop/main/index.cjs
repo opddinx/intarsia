@@ -245,9 +245,10 @@ app.whenReady().then(() => {
     trusted(e);
     stop();
   });
+  const views=new Map()
   win.on("closed", () => {
     stop();
-    browser?.webContents.close();
+    for(const view of views.values())view.webContents.close();views.clear()
   });
   win.loadFile(path.join(root, "dist/index.html"), {
     hash: process.argv.includes("--headless-pdf") ? "headless" : "",
@@ -289,14 +290,25 @@ app.whenReady().then(() => {
       "../../../packages/reader-web/quote.mjs"
     );
     const pos = resolveQuote(body, a, a);
-    if (pos.status !== "resolved" || wc.getURL() !== a.url) return false;
+    if (pos.status !== "resolved" || wc!==browser?.webContents||wc.getURL() !== a.url) return false;
     return wc.executeJavaScript(`(()=>{
       const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),r=new Range()
       let n,k=0
       while(n=w.nextNode()){
         let stop=k+n.length
         if(k<=${pos.start}&&stop>${pos.start})r.setStart(n,${pos.start}-k)
-        if(stop>=${pos.end}){r.setEnd(n,${pos.end}-k);getSelection().removeAllRanges();getSelection().addRange(r);n.parentElement.scrollIntoView({block:'center'});return true}
+        if(stop>=${pos.end}){r.setEnd(n,${pos.end}-k);
+        if(r.toString()!==${JSON.stringify(a.exact)})return false
+        const headings=${JSON.stringify(a.headingPath||[])}
+        if(headings.length){
+          const actual=[]
+          for(const h of document.querySelectorAll('h1,h2,h3,h4,h5,h6')){
+            if(!(h.compareDocumentPosition(r.startContainer)&Node.DOCUMENT_POSITION_FOLLOWING))continue
+            actual.length=Number(h.tagName[1])-1;actual.push(h.textContent.trim())
+          }
+          if(JSON.stringify(actual.filter(Boolean))!==JSON.stringify(headings))return false
+        }
+        getSelection().removeAllRanges();getSelection().addRange(r);n.parentElement.scrollIntoView({block:'center'});return true}
         k=stop
       }
     })()`);
@@ -322,7 +334,13 @@ app.whenReady().then(() => {
     if (browser.webContents.getURL() !== url) throw Error("changed");
     return image.toDataURL();
   });
-  ipcMain.handle("web:open", async (e, url) => {
+  ipcMain.on('web:close',(e,id)=>{
+    trusted(e);const view=views.get(id)
+    if(!view)return
+    if(browser===view)browser=null
+    views.delete(id);win.contentView.removeChildView(view);view.webContents.close()
+  })
+  ipcMain.handle("web:open", async (e, url,id) => {
     trusted(e);
     const parsed = new URL(url);
     if (
@@ -331,11 +349,17 @@ app.whenReady().then(() => {
       parsed.password
     )
       throw Error("DENIED");
+    if(typeof id!=='string')throw Error('Invalid tab')
+    if(browser&&browser!==views.get(id)){
+      if(browser.webContents.isFocused())win.webContents.focus()
+      browser.setVisible(false)
+    }
+    browser=views.get(id)
     if (!browser) {
       const partition = session.fromPartition("persist:reading");
       partition.setPermissionRequestHandler((_w, _p, cb) => cb(false));
       partition.setPermissionCheckHandler(() => false);
-      partition.on("will-download", (e) => e.preventDefault());
+      if(!partition.listenerCount("will-download"))partition.on("will-download", (e) => e.preventDefault());
       browser = new WebContentsView({
         webPreferences: {
           session: partition,
@@ -350,18 +374,22 @@ app.whenReady().then(() => {
         if (!/^https?:/.test(u)) e.preventDefault();
       });
       browser.setVisible(false);
+      views.set(id,browser)
+      const view=browser
       for (const event of ["did-navigate", "did-navigate-in-page"])
         browser.webContents.on(event, () =>
-          win.webContents.send("location", browser.webContents.getURL()),
+          !win.isDestroyed()&&win.webContents.send("location",view.webContents.getURL(),id),
         );
       win.contentView.addChildView(browser);
     }
-    await browser.webContents.loadURL(parsed.href);
-    return browser.webContents.getTitle();
+    const wc=browser.webContents
+    if(wc.getURL()!==parsed.href||wc.isCrashed())await wc.loadURL(parsed.href)
+    return wc.getTitle();
   });
   ipcMain.on("web:bounds", (e, b) => {
     trusted(e);
     if (!browser) return;
+    if (b&&views.get(b.id)!==browser)return
     if (!b) {
       if (browser.webContents.isFocused()) win.webContents.focus();
       browser.setVisible(false);
@@ -379,13 +407,13 @@ app.whenReady().then(() => {
   });
   ipcMain.on("web:selection", (e, s) => {
     if (
-      e.sender !== browser?.webContents ||
+      !browser?.getVisible()||e.sender !== browser?.webContents ||
       e.senderFrame !== browser.webContents.mainFrame
     )
       return;
     if (typeof s?.exact !== "string" || s.exact.length > 16000) return;
     win.webContents.send("selection", {
-      ...s,
+      ...s, tab:[...views].find(([,v])=>v===browser)?.[0],
       url: e.sender.getURL(),
       kind: "web",
     });
