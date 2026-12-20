@@ -23,11 +23,15 @@ Windowsではpnpm 12.30.1でも検証しました。別の作業フォルダー�
 
 ## 保存と復旧
 
-Electron の userData（通常 Windows は %APPDATA%/intarsia、macOS は ~/Library/Application Support/intarsia）に reader.sqlite とPDFのコピーを保存します。「資料」の「バックアップと書き出し」で新しいフォルダーにDB、PDF、records.json、notes.mdを保存します。削除を取り消せるメモや図のコードも含むため非公開で保管してください。
+Electron の userData（通常 Windows は %APPDATA%/intarsia、macOS は ~/Library/Application Support/intarsia）に reader.sqlite とPDFのコピーを保存します。「資料」の「バックアップと書き出し」で新しいフォルダーにDB、PDF、records.json、notes.md、figures.jsonを保存します。削除を取り消せるメモや図のコードも含むため非公開で保管してください。
+
+figures.jsonは生成図のソース各版、入力、固定メモの状態とビルド成果物を含みます。旧版を再ビルドできない場合、その版の成果物はnullになります。復元にはフォルダー全体を使います。
+
+「ライブラリを削除…」を確定すると現在のDB内の記録と登録済みPDFコピーを削除して終了します。元ファイル、別途書き出したファイル、Webのサイトデータは残ります。
 
 終了後、自分のバックアップフォルダーを別の場所にコピーし、`npm start -- --user-data-dir="コピー先の絶対パス" --safe-mode` で開いてください。拡張停止中は図の実行を拒否します。復旧後も同じパスを指定し、図を再開するときは --safe-mode を外します。Webサイトの認証状態は復元しません。
 
-配置だけを初期化するには `npm start -- --reset-layout` を使用します。前の配置はDB内に隔離され、メモと図は保持されます。既存のデータベースは起動時にバージョン2へ更新されます。固定図は通常起動時に自動で再表示されるため、信頼できる自分のバックアップだけを使用してください。
+配置だけを初期化するには `npm start -- --reset-layout` を使用します。前の配置はDB内に隔離され、メモと図は保持されます。既存のデータベースは起動時にバージョン3へ更新されます。固定図は通常起動時に自動で再表示されるため、信頼できる自分のバックアップだけを使用してください。
 
 ## 初版の目標
 

@@ -164,3 +164,7 @@ Windows library.mjs --live。利用者が選んだ出典2件から実Codexが[�
 ### 5.5
 
 Windows library.mjs --live で文献内表示に他文献の辺が混入しないこと、文献間の[比較表](evidence/comparison.png)に引用元、式、関係とメモが並ぶことを確認。対応先をクリックしてPDFの強調と関係図の選択を検査。
+
+### 6.1
+
+Windows portable.mjs。実生成済みソースの版・入力・ビルド結果がfigures.jsonに含まれること、取消、テスト専用プロファイルだけを削除し原本・別バックアップ保持を照合。確認ダイアログ応答はテストダブル。recovery.mjsの異常終了・拡張停止と、offline.mjsの復元を併用。

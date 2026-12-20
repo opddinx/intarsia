@@ -1231,6 +1231,7 @@ function App() {
                 バックアップと書き出し
               </button>
               {backup}
+              <button disabled={busy} onClick={()=>api.purge().catch(()=>E("削除を完了できませんでした"))}>ライブラリを削除…</button>
             </div>
             {doc && (
               <input
