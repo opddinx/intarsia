@@ -65,7 +65,7 @@ const exe = join(
 console.log(exe);
 if (process.argv.includes("--test"))
   process.exitCode =
-    spawnSync(process.execPath, ["scripts/smoke.mjs"], {
+    spawnSync(process.execPath, ["scripts/smoke.mjs", "--outline"], {
       stdio: "inherit",
       timeout: 120000,
       killSignal: "SIGKILL",

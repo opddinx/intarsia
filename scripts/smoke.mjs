@@ -1007,7 +1007,7 @@ try {
     await library.locator('[aria-label="関係の種類"]').selectOption("図");
     await library.getByText("選択へ結ぶ").click();
     await library.getByText("↓ 図", { exact: false }).waitFor();
-    const change = library.locator('[aria-label="関係を変更"]').first();
+    const change = library.locator('[aria-label="関係を変更"]').last();
     for (const relation of ["図", "概念", "引用", "式"]) {
       await change.selectOption(relation);
       await library
@@ -1016,7 +1016,28 @@ try {
         .waitFor();
     }
     await library.getByText("未確認").first().click();
-    await library.getByText("確認済み").first().waitFor();
+    await library.getByText("確認済み").nth(1).waitFor();
+    for (const [kind, y, right] of [
+      ["概念", 20, 200],
+      ["図", 674, 150],
+    ]) {
+      await library.getByText("選択を始点に").click();
+      const origin = await restored
+        .locator('[data-page="1"] img')
+        .first()
+        .evaluate((img, y) => {
+          img.scrollIntoView({ block: y > 500 ? "end" : "start" });
+          const rect = img.getBoundingClientRect();
+          return { x: rect.left, y: rect.top };
+        }, y);
+      await restored.mouse.move(origin.x + 42, origin.y + y);
+      await restored.mouse.down();
+      await restored.mouse.move(origin.x + right, origin.y + y + 45);
+      await restored.mouse.up();
+      await library.locator('[aria-label="関係の種類"]').selectOption(kind);
+      await library.getByText("選択へ結ぶ").click();
+      await library.getByText("↓ " + kind, { exact: false }).waitFor();
+    }
     await app.close();
     app = await launch(backup);
     restored = await app.firstWindow({ timeout: 15000 });
@@ -1034,8 +1055,14 @@ try {
       .getByText(/選択中/)
       .first()
       .waitFor();
-    await library.getByText("解除", { exact: true }).first().click();
-    await library.getByText("解除", { exact: true }).first().click();
+    const kinds = await library
+      .locator('[aria-label="関係を変更"]')
+      .evaluateAll((nodes) => nodes.map((n) => n.value));
+    assert.deepEqual(kinds, ["引用", "式", "概念", "図"]);
+    assert.equal(await library.getByText("確認済み").count(), 2);
+    assert.equal(await library.getByText("未確認").count(), 2);
+    for (const kind of kinds)
+      await library.getByText("解除", { exact: true }).first().click();
     await library
       .locator('[aria-label="関係を変更"]')
       .waitFor({ state: "detached" });
