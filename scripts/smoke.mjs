@@ -801,6 +801,11 @@ try {
         if (!Number.isFinite(v) || Math.abs(v - n) > 0.00001)
           throw Error(id + " " + v + " != " + n);
       }
+      if(i){
+        await check("sx",20)
+        await check("sy",10)
+        await frame.locator("#z").evaluate(el=>{el.value="4";el.dispatchEvent(new Event("input",{bubbles:true}))})
+      }
       await check("sx", 40);
       await check("sy", 20);
       const change = async (id, val) =>

@@ -41,6 +41,18 @@ try {
   await click("仮表示");
   await p.getByText("外部モジュールは使用できません").waitFor();
   assert.equal(await slider.inputValue(), "42");
+  await slider.fill("61")
+  await figure.waitForFunction(()=>window.figureState?.[0]===61)
+  await code.fill(first.replace("42","43"))
+  const edited=await show()
+  assert.equal(await edited.inputValue(),"61")
+  await click("適用")
+  await p.getByText("版 2").waitFor()
+  const restored=app.waitForEvent("window")
+  await click("版 1")
+  const w=await restored
+  await w.frameLocator("iframe").locator("input").waitFor()
+  assert.equal(await code.inputValue(),first)
   console.log("studio PASS");
 } finally {
   await app.close();

@@ -132,3 +132,7 @@ Windows node scripts/studio.mjs で新規図の仮表示、適用、[42→43の�
 ### 4.2
 
 WindowsでMCP Apps SDKのAppBridgeとAppを隔離フレーム間で接続。studio.mjs が42→57の状態通知を検査。offline.mjs で実生成図の入力・復元、T08 814px。出典移動はホストの出典ボタンから実行。esbuildの動的require代替を無効にしてisolation.mjsのHTTP・file・Node・停止・直前版保持を再確認。画面破棄時はpagehideで接続解除。
+
+### 4.3
+
+Windows studio.mjs。外部import拒否後に手でソースを直し、初期値を42→43へ変更した図を仮表示。操作値61の引継ぎと適用・版1ソースへの復帰を確認。状態はrangeとcheckboxの並び順で対応し、任意のスキーマ変換はしない。

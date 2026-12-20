@@ -245,6 +245,8 @@ function App() {
     () => (diff && source ? diffLines(code, source, { timeout: 100 }) : []),
     [code, source, diff],
   );
+  const attempt=useRef(0)
+  const [built,setBuilt]=useState("")
   async function stage(
     js: string,
     input = fig?.input ?? sel?.exact ?? "",
@@ -252,7 +254,11 @@ function App() {
   ) {
     V(false);
     try {
-      await api.preview(js, input, [], ref?.image);
+      const token=++attempt.current
+      const controls=fig&&input===fig.input&&ref?.id===fig.ref?.id?await api.controls(code,fig.input,fig.ref?.image):null
+      await api.preview(js, input, controls||[], ref?.image);
+      if(token!==attempt.current)return
+      setBuilt(js)
       setPreviewRef(ref);
       E("");
       setPreviewInput(input);
@@ -2087,7 +2093,7 @@ function App() {
                   {active && fig && (
                     <button onClick={pinFigure}>図をメモに固定</button>
                   )}
-                  <button onClick={() => api.destroy()}>図を停止</button>
+                  <button onClick={() => {V(false);api.destroy()}}>図を停止</button>
                   <textarea
                     aria-label="ソース"
                     value={source || code}
@@ -2124,7 +2130,7 @@ function App() {
                   )}
                   <button onClick={() => stage(source || code)}>仮表示</button>
                   <button
-                    disabled={!valid || !source}
+                    disabled={!valid || !source||built!==source}
                     onClick={() =>
                       persist({
                         id: fid || crypto.randomUUID(),
