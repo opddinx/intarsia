@@ -3,7 +3,7 @@ import {Readable,Writable} from 'node:stream';
 import {client,ndJsonStream} from '@agentclientprotocol/sdk';
 import {mkdir} from 'node:fs/promises';
 await mkdir('.local/probe',{recursive:true});
-const child=spawn(process.execPath,['node_modules/@agentclientprotocol/codex-acp/dist/index.js'],{env:{...process.env,INITIAL_AGENT_MODE:'read-only',NO_BROWSER:'1'},stdio:['pipe','pipe','pipe'],windowsHide:true});
+const child=spawn(process.execPath,['packages/agent/temporary.mjs'],{env:{...process.env,INITIAL_AGENT_MODE:'read-only',NO_BROWSER:'1'},stdio:['pipe','pipe','pipe'],windowsHide:true});
 child.stderr.resume();
 const timer=setTimeout(()=>{console.log('BLOCKED: ACP timeout');child.kill();process.exitCode=1},45000);
 let connection;

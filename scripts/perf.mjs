@@ -14,6 +14,8 @@ await writeFile(large, await pdf.save());
 const app = await electron.launch({ args: [".", "--user-data-dir=" + dir] });
 try {
   const p = await app.firstWindow();
+  const rounds = Number(process.env.INTARSIA_ROUNDS || 20);
+  const cdp = await p.context().newCDPSession(p);
   p.setDefaultTimeout(10000);
   const metrics = async () => ({
     subscriptions: await p.evaluate(() => window.host.subscriptions()),
@@ -38,7 +40,7 @@ try {
       });
     }, file);
     const series = { open: [], selection: [], pane: [], figure: [] };
-    for (let i = 0; i <= 20; i++) {
+    for (let i = 0; i <= rounds; i++) {
       let time = performance.now();
       function mark(name) {
         if (i) series[name].push(Math.round(performance.now() - time));
@@ -69,7 +71,20 @@ try {
       await p.evaluate(() => window.host.destroy());
       await p.getByText("＋", { exact: true }).click();
       await p.waitForTimeout(150);
-      if (!i || i === 10 || i === 20) {
+      if (i % 10 === 0 || i === rounds) {
+        if (process.env.INTARSIA_ROUNDS) {
+          await cdp.send("HeapProfiler.collectGarbage");
+          const { usedSize, backingStorageSize } = await cdp.send(
+            "Runtime.getHeapUsage",
+          );
+          console.log(
+            "heap",
+            i,
+            usedSize,
+            backingStorageSize,
+            await cdp.send("Memory.getDOMCounters"),
+          );
+        }
         const m = await metrics();
         assert.ok(m.subscriptions.every((n) => n === 1));
         console.log(i, m);
@@ -77,7 +92,12 @@ try {
     }
     for (const [name, values] of Object.entries(series)) {
       values.sort((a, b) => a - b);
-      console.log(name, (values[9] + values[10]) / 2, values[18]);
+      const mid = Math.floor(values.length / 2);
+      console.log(
+        name,
+        (values[mid] + values[Math.floor((values.length - 1) / 2)]) / 2,
+        values[Math.ceil(values.length * 0.95) - 1],
+      );
     }
   }
 } finally {

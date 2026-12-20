@@ -47,7 +47,10 @@ app.whenReady().then(() => {
   );
   const version = db.prepare("PRAGMA user_version").get().user_version;
   if (version > 3) throw Error("新しいバージョンで開いてください");
-  if (version < 3 && db.prepare("SELECT 1 FROM sqlite_master WHERE name='records'").get()) {
+  if (
+    version < 3 &&
+    db.prepare("SELECT 1 FROM sqlite_master WHERE name='records'").get()
+  ) {
     const copy = "before-v3-" + require("node:crypto").randomUUID() + ".sqlite";
     db.prepare("VACUUM INTO ?").run(path.join(app.getPath("userData"), copy));
   }
@@ -317,79 +320,108 @@ app.whenReady().then(() => {
       rendered?.image !== image
     )
       return null;
-    const {values, keys} = await preview.webContents.executeJavaScript(
-      "({values:window.figureState, keys:window.figureKeys})");
+    const { values, keys } = await preview.webContents.executeJavaScript(
+      "({values:window.figureState, keys:window.figureKeys})",
+    );
     return Array.isArray(values) &&
-      Array.isArray(keys) && keys.length === values.length &&
-      keys.every(key => typeof key === "string" && key.length <= 128) &&
+      Array.isArray(keys) &&
+      keys.length === values.length &&
+      keys.every((key) => typeof key === "string" && key.length <= 128) &&
       values.length <= 64 &&
       values.every((v) => typeof v === "boolean" || Number.isFinite(v))
-      ? {version: 1, values, keys}
+      ? { version: 1, values, keys }
       : null;
   });
-  ipcMain.handle("preview", async (e, source, input, controls = [], image) => {
-    trusted(e);
-    if (process.argv.includes("--safe-mode")) throw Error("拡張停止中");
-    const { WidgetHistory, isolatedHtml } = await import(
-      "../../../packages/widgets/revisions.mjs"
-    );
-    if (!compiled || compiled.source !== source)
-      compiled = await new WidgetHistory().stage(source);
-    const { artifact } = compiled;
-    const partition = session.fromPartition("isolated-figure");
-    partition.setPermissionRequestHandler((_w, _p, cb) => cb(false));
-    partition.setPermissionCheckHandler(() => false);
-    partition.webRequest.onBeforeRequest((d, cb) =>
-      cb({ cancel: !d.url.startsWith("data:") }),
-    );
-    partition.removeAllListeners("will-download");
-    partition.on("will-download", (e) => e.preventDefault());
-    destroy();
-    const w = (preview = new BrowserWindow({
-      parent: win,
-      width: 900,
-      height: 800,
-      title: "図",
-      webPreferences: {
+  const figurePanes = new Map();
+  const pendingPanes = new Map();
+  ipcMain.handle(
+    "preview",
+    async (e, source, input, controls = [], image, pane) => {
+      trusted(e);
+      if (process.argv.includes("--safe-mode")) throw Error("拡張停止中");
+      const ticket = Symbol();
+      if (pane) {
+        if (!/^figure:[0-9a-f-]{36}$/.test(pane)) throw Error("Invalid pane");
+        pendingPanes.set(pane, ticket);
+      }
+      const { WidgetHistory, isolatedHtml } = await import(
+        "../../../packages/widgets/revisions.mjs"
+      );
+      if (!compiled || compiled.source !== source)
+        compiled = await new WidgetHistory().stage(source);
+      const { artifact } = compiled;
+      const partition = session.fromPartition("isolated-figure");
+      partition.setPermissionRequestHandler((_w, _p, cb) => cb(false));
+      partition.setPermissionCheckHandler(() => false);
+      partition.webRequest.onBeforeRequest((d, cb) =>
+        cb({ cancel: !d.url.startsWith("data:") }),
+      );
+      partition.removeAllListeners("will-download");
+      partition.on("will-download", (e) => e.preventDefault());
+      const webPreferences = {
         session: partition,
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
         disableDialogs: true,
-      },
-    }));
-    w.setMenu(null);
-    const wc = w.webContents;
-    wc.setWindowOpenHandler(() => ({ action: "deny" }));
-    wc.on("will-navigate", (e) => e.preventDefault());
-    wc.on("will-frame-navigate", (e) => e.preventDefault());
-    w.on("unresponsive", () => {
-      if (!w.isDestroyed()) w.destroy();
-    });
-    rendered = { source, input, image };
-    const [client, host] = await (bridgeBundle ??= Promise.all(
-      ["client", "host"].map((name) =>
-        fs.readFile(path.join(root, "dist", "bridge", name + ".js"), "utf8"),
-      ),
-    ));
-    const html = isolatedHtml(
-      client + "\n;window.mountFigure(()=>{\n" + artifact + "\n});",
-    );
-    const script =
-      "window.figureInput=" +
-      JSON.stringify({ text: input, image: image ?? null, controls }) +
-      ";window.figureHtml=" +
-      JSON.stringify(html) +
-      ";" +
-      host;
-    const wrapper =
-      '<style>body{margin:0}iframe{border:none;width:100%;height:100%}</style><iframe sandbox="allow-scripts"></iframe><script>' +
-      script.replace(/<\/script/gi, "<\\/script") +
-      "</script>";
-    void w
-      .loadURL("data:text/html;charset=utf-8," + encodeURIComponent(wrapper))
-      .catch(() => {});
-  });
+      };
+      let w;
+      if (pane) {
+        if (pendingPanes.get(pane) !== ticket || win.isDestroyed()) return;
+        pendingPanes.delete(pane);
+        const old = figurePanes.get(pane);
+        if (old) {
+          win.contentView.removeChildView(old);
+          old.webContents.close();
+        }
+        w = new WebContentsView({ webPreferences });
+        w.setVisible(false);
+        win.contentView.addChildView(w);
+        figurePanes.set(pane, w);
+      } else {
+        destroy();
+        w = preview = new BrowserWindow({
+          parent: win,
+          width: 900,
+          height: 800,
+          title: "図",
+          webPreferences,
+        });
+        w.setMenu(null);
+        rendered = { source, input, image };
+      }
+      const wc = w.webContents;
+      wc.setWindowOpenHandler(() => ({ action: "deny" }));
+      wc.on("will-navigate", (e) => e.preventDefault());
+      wc.on("will-frame-navigate", (e) => e.preventDefault());
+      wc.on("unresponsive", () => {
+        if (!wc.isDestroyed()) wc.close();
+      });
+      const [client, host] = await (bridgeBundle ??= Promise.all(
+        ["client", "host"].map((name) =>
+          fs.readFile(path.join(root, "dist", "bridge", name + ".js"), "utf8"),
+        ),
+      ));
+      const html = isolatedHtml(
+        client + "\n;window.mountFigure(()=>{\n" + artifact + "\n});",
+      );
+      const script =
+        "window.figureInput=" +
+        JSON.stringify({ text: input, image: image ?? null, controls }) +
+        ";window.figureHtml=" +
+        JSON.stringify(html) +
+        ";" +
+        host;
+      const wrapper =
+        '<style>body{margin:0}iframe{border:none;width:100%;height:100%}</style><iframe sandbox="allow-scripts"></iframe><script>' +
+        script.replace(/<\/script/gi, "<\\/script") +
+        "</script>";
+      if (wc.isDestroyed()) return;
+      void wc
+        .loadURL("data:text/html;charset=utf-8," + encodeURIComponent(wrapper))
+        .catch(() => {});
+    },
+  );
   let task;
   ipcMain.handle("ask", async (e, text, images, receipt = false, scopeRefs) => {
     trusted(e);
@@ -479,6 +511,10 @@ app.whenReady().then(() => {
   const views = new Map();
   win.on("closed", () => {
     stop();
+    for (const v of figurePanes.values())
+      if (!v.webContents.isDestroyed()) v.webContents.close();
+    figurePanes.clear();
+    pendingPanes.clear();
     for (const view of views.values()) view.webContents.close();
     views.clear();
   });
@@ -589,14 +625,16 @@ app.whenReady().then(() => {
   });
   ipcMain.on("web:close", (e, id) => {
     trusted(e);
-    const view = views.get(id);
+    pendingPanes.delete(id);
+    const view = views.get(id) || figurePanes.get(id);
     if (!view) return;
     if (browser === view) browser = null;
     views.delete(id);
+    figurePanes.delete(id);
     win.contentView.removeChildView(view);
-    view.webContents.close();
+    if (!view.webContents.isDestroyed()) view.webContents.close();
   });
-  ipcMain.handle("web:open", async (e, url, id) => {
+  ipcMain.handle("web:open", async (e, url, id, auxiliary = false) => {
     trusted(e);
     const parsed = new URL(url);
     if (
@@ -606,18 +644,19 @@ app.whenReady().then(() => {
     )
       throw Error("DENIED");
     if (typeof id !== "string") throw Error("Invalid tab");
-    if (browser && browser !== views.get(id)) {
+    if (auxiliary && !id.startsWith("pane:")) throw Error("Invalid pane");
+    if (!auxiliary && browser && browser !== views.get(id)) {
       if (browser.webContents.isFocused()) win.webContents.focus();
       browser.setVisible(false);
     }
-    browser = views.get(id);
-    if (!browser) {
+    let target = views.get(id);
+    if (!target) {
       const partition = session.fromPartition("persist:reading");
       partition.setPermissionRequestHandler((_w, _p, cb) => cb(false));
       partition.setPermissionCheckHandler(() => false);
       if (!partition.listenerCount("will-download"))
         partition.on("will-download", (e) => e.preventDefault());
-      browser = new WebContentsView({
+      const browser = (target = new WebContentsView({
         webPreferences: {
           session: partition,
           preload: path.join(__dirname, "../preload/web.cjs"),
@@ -625,7 +664,7 @@ app.whenReady().then(() => {
           contextIsolation: true,
           sandbox: true,
         },
-      });
+      }));
       bindCommands(browser.webContents);
       browser.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       browser.webContents.on("will-navigate", (e, u) => {
@@ -643,7 +682,8 @@ app.whenReady().then(() => {
         );
       win.contentView.addChildView(browser);
     }
-    const wc = browser.webContents;
+    if (!auxiliary) browser = target;
+    const wc = target.webContents;
     if (
       wc.getURL() !== parsed.href ||
       wc.isCrashed() ||
@@ -652,10 +692,13 @@ app.whenReady().then(() => {
       await wc.loadURL(parsed.href);
     return wc.getTitle();
   });
-  ipcMain.on("web:bounds", (e, b) => {
+  ipcMain.on("web:bounds", (e, b, pane) => {
     trusted(e);
-    if (!browser) return;
-    if (b && views.get(b.id) !== browser) return;
+    const browser = pane
+      ? views.get(pane) || figurePanes.get(pane)
+      : globalView();
+    if (!browser || browser.webContents.isDestroyed()) return;
+    if (b && (pane ? b.id !== pane : views.get(b.id) !== browser)) return;
     if (!b) {
       if (browser.webContents.isFocused()) win.webContents.focus();
       browser.setVisible(false);
@@ -671,7 +714,14 @@ app.whenReady().then(() => {
     });
     browser.setVisible(true);
   });
+  function globalView() {
+    return browser;
+  }
+  function senderView(sender) {
+    return [...views.values()].find((v) => v.webContents === sender);
+  }
   ipcMain.on("web:link", (event, url, pdf) => {
+    const browser = senderView(event.sender);
     if (
       !browser?.getVisible() ||
       browser.webContents !== event.sender ||
@@ -711,6 +761,7 @@ app.whenReady().then(() => {
     );
   });
   ipcMain.on("web:selection", (e, s) => {
+    const browser = senderView(e.sender);
     if (
       !browser?.getVisible() ||
       e.sender !== browser?.webContents ||
@@ -730,8 +781,9 @@ app.whenReady().then(() => {
       kind: "web",
     });
   });
-  ipcMain.handle("web:navigate", (e, action) => {
+  ipcMain.handle("web:navigate", (e, action, pane) => {
     trusted(e);
+    const browser = pane ? views.get(pane) : globalView();
     if (!browser) return;
     if (action.startsWith("find:") && action.length > 5)
       browser.webContents.findInPage(action.slice(5));

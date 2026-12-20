@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld("host", {
   controls: (s, i, image) => ipcRenderer.invoke("controls", s, i, image),
   preview: (s, i, c, image) =>
     ipcRenderer.invoke("preview", s, i, c || [], image),
+  dockFigure: (s, i, image, pane) =>
+    ipcRenderer.invoke("preview", s, i, [], image, pane),
   destroy: () => ipcRenderer.send("destroy"),
   ask: (text, images, receipt = false, scope) =>
     ipcRenderer.invoke("ask", text, images, receipt, scope),
@@ -28,15 +30,20 @@ contextBridge.exposeInMainWorld("host", {
   stop: () => ipcRenderer.send("stop"),
   read: (id) => ipcRenderer.invoke("read", id),
   write: (id, v) => ipcRenderer.invoke("write", id, JSON.stringify(v)),
-  location: (fn) => ipcRenderer.on("location", (_, url, id) => fn(url, id)),
+  location: (fn) => {
+    const handler = (_, url, id) => fn(url, id);
+    ipcRenderer.on("location", handler);
+    return () => ipcRenderer.removeListener("location", handler);
+  },
   importPdf: (name, bytes) => ipcRenderer.invoke("pdf:import", name, bytes),
   link: (fn) => ipcRenderer.on("link", (_, url, pdf) => fn(url, pdf)),
   fetchPdf: (url) => ipcRenderer.invoke("pdf:fetch", url),
   openPdf: () => ipcRenderer.invoke("pdf:open"),
   closeWeb: (id) => ipcRenderer.send("web:close", id),
-  openWeb: (url, id) => ipcRenderer.invoke("web:open", url, id),
-  bounds: (b) => ipcRenderer.send("web:bounds", b),
-  navigate: (action) => ipcRenderer.invoke("web:navigate", action),
+  openWeb: (url, id, auxiliary) =>
+    ipcRenderer.invoke("web:open", url, id, auxiliary),
+  bounds: (b, pane) => ipcRenderer.send("web:bounds", b, pane),
+  navigate: (action, pane) => ipcRenderer.invoke("web:navigate", action, pane),
   onSelection: (callback) => {
     const handler = (_e, s) => callback(s);
     ipcRenderer.on("selection", handler);

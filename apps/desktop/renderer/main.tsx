@@ -8,6 +8,7 @@ import "katex/dist/katex.min.css";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { HeadlessPdf } from "./HeadlessPdf";
+import { Workspace, WebPane } from "./Workspace";
 import "./style.css";
 declare global {
   interface Window {
@@ -48,9 +49,17 @@ type Note = {
   id: string;
   body: string;
   refs: Anchor[];
-  figure?: { id: string; index: number; controls: (number | boolean)[] | {
-    version: 1; keys: string[]; values: (number | boolean)[];
-  } };
+  figure?: {
+    id: string;
+    index: number;
+    controls:
+      | (number | boolean)[]
+      | {
+          version: 1;
+          keys: string[];
+          values: (number | boolean)[];
+        };
+  };
   parent?: string;
   pinned?: boolean;
   deleted?: boolean;
@@ -473,30 +482,63 @@ function App() {
     [split, setSplit] = useState("");
   type Pair = {
     id: string;
+    url?: string;
     vertical: boolean;
     reverse: boolean;
     pinned: boolean;
   };
   const [pair, setPair] = useState<Pair | null>(saved?.pair || null);
+  const [free, dock] = useState(Boolean(saved?.free));
+  const [layout, setLayout] = useState(saved?.workspace);
+  useEffect(() => {
+    remember((old) =>
+      Object.fromEntries(
+        Object.entries(old).filter(
+          ([key]) =>
+            key === "main" ||
+            (free
+              ? !!layout?.tree?.panels?.[key.slice(5)]
+              : !!pair &&
+                (key === "secondary" || key === "pane:second:" + pair.id)),
+        ),
+      ),
+    );
+  }, [layout, free, pair?.id]);
+  const [geometry, reflow] = useState(0);
+  const pickPanel = (pane: string, d: any, s: any) => {
+    const item = {
+      exact: "",
+      capturedAt: Date.now(),
+      ...s,
+      id: crypto.randomUUID(),
+      doc: d,
+    };
+    A(item);
+    remember((old) => ({ ...old, [pane]: item }));
+    P(true);
+  };
   const [expanded, expand] = useState(false);
   useEffect(() => expand(false), [pair?.id, id]);
   function moveTab(from: string, to: string) {
-    D(list => {
-      const a = list.findIndex(d => d.id === from);
-      const b = list.findIndex(d => d.id === to);
+    D((list) => {
+      const a = list.findIndex((d) => d.id === from);
+      const b = list.findIndex((d) => d.id === to);
       if (a < 0 || b < 0 || a === b) return list;
       const ordered = [...list];
       ordered.splice(b, 0, ...ordered.splice(a, 1));
       return ordered;
     });
   }
-  const currentIndex = docs.findIndex(d => d.id === id);
+  const currentIndex = docs.findIndex((d) => d.id === id);
   const second = useRef<HTMLDivElement>(null);
   const secondY = useRef<number>(saved?.secondY || 0);
   const offsets = useRef<Record<string, number>>(saved?.offsets || {});
   const pdfDoc = docs.find((d) => !d.url && d.id === pair?.id);
+  const webDoc = docs.find((d) => d.url && d.id === pair?.id);
   const candidate =
-    docs.find((d) => !d.url && d.id === id) || docs.find((d) => !d.url);
+    docs.find((d) => !d.url && d.id === id) ||
+    docs.find((d) => !d.url) ||
+    docs.find((d) => d.id === id);
   useEffect(() => {
     let valid = true;
     setSplit("");
@@ -740,6 +782,7 @@ function App() {
         });
     });
     api.location((url: string, tab: string) => {
+      if (tab.startsWith("pane:")) return;
       if (current.current === tab) {
         U(url);
         setShot("");
@@ -764,6 +807,8 @@ function App() {
           docs,
           id,
           pair,
+          free,
+          workspace: layout,
           secondY: secondY.current,
           offsets: {
             ...offsets.current,
@@ -783,7 +828,8 @@ function App() {
     const node = area.current?.parentElement;
     const scroll = (event: Event) => {
       const viewport = second.current?.querySelector("[data-viewport]");
-      if (viewport && event.target === viewport) secondY.current = viewport.scrollTop;
+      if (viewport && event.target === viewport)
+        secondY.current = viewport.scrollTop;
       clearTimeout(timer);
       timer = window.setTimeout(saveLayout, 100);
     };
@@ -793,7 +839,7 @@ function App() {
       clearTimeout(timer);
       node?.removeEventListener("scroll", scroll, true);
     };
-  }, [docs, id, sel, pair, split]);
+  }, [docs, id, sel, pair, split, free, layout]);
   useEffect(
     () =>
       api.onSelection((s: any) => {
@@ -806,7 +852,14 @@ function App() {
     const sync = () => {
       const { x, y, width, height } = node.getBoundingClientRect();
       api.bounds(
-        doc?.url && !shot && !remote && !table && palette === null && width
+        doc?.url &&
+          !shot &&
+          !remote &&
+          !table &&
+          palette === null &&
+          width &&
+          height &&
+          !document.body.hasAttribute("data-moving")
           ? { id: doc.id, x, y, width, height }
           : null,
       );
@@ -815,7 +868,20 @@ function App() {
     ro.observe(node);
     sync();
     return () => ro.disconnect();
-  }, [doc, error, side, panel, shot, split, palette, remote, pair, table]);
+  }, [
+    doc,
+    error,
+    side,
+    panel,
+    shot,
+    split,
+    palette,
+    remote,
+    pair,
+    table,
+    free,
+    geometry,
+  ]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (e.isComposing) return;
@@ -915,10 +981,14 @@ function App() {
     }
   }
   const commands: [string, string, () => void][] = [
-    ...(["左", "右"] as const).flatMap((dir, i): [string, string, () => void][] => {
-      const target = docs[currentIndex + (i ? 1 : -1)];
-      return doc && target ? [["タブを" + dir + "へ移動", "", () => moveTab(id, target.id)]] : [];
-    }),
+    ...(["左", "右"] as const).flatMap(
+      (dir, i): [string, string, () => void][] => {
+        const target = docs[currentIndex + (i ? 1 : -1)];
+        return doc && target
+          ? [["タブを" + dir + "へ移動", "", () => moveTab(id, target.id)]]
+          : [];
+      },
+    ),
     ["PDFを開く", "O", pdf],
     ["URLを入力", "L", focusUrl],
     ["資料一覧", "", () => L(true)],
@@ -1138,19 +1208,41 @@ function App() {
             title={d.name}
             key={d.id}
             draggable
-            onDragStart={e => e.dataTransfer.setData("application/x-intarsia-tab", d.id)}
-            onDragOver={e => e.preventDefault()}
-            onDrop={e => moveTab(e.dataTransfer.getData("application/x-intarsia-tab"), d.id)}
+            onDragStart={(e) =>
+              e.dataTransfer.setData("application/x-intarsia-tab", d.id)
+            }
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) =>
+              moveTab(
+                e.dataTransfer.getData("application/x-intarsia-tab"),
+                d.id,
+              )
+            }
             aria-pressed={d.id === id}
-            onDoubleClick={() => { if (pair) expand(v => !v); }}
-            onClick={() => { if (d.id !== id) open(d); }}
+            onDoubleClick={() => {
+              if (pair) expand((v) => !v);
+            }}
+            onClick={() => {
+              if (d.id !== id) open(d);
+            }}
           >
             {d.name}
           </button>
         ))}
         <button onClick={() => open()}>＋</button>
         <span className="tab" />
-        {candidate && doc && (
+        {(doc || free) && (
+          <button
+            aria-pressed={free}
+            onClick={() => {
+              if (!free) setPair(null);
+              dock(!free);
+            }}
+          >
+            {free ? "通常表示" : "自由配置"}
+          </button>
+        )}
+        {!free && candidate && doc && (
           <button onClick={toggleSplit}>{pair ? "分割解除" : "分割"}</button>
         )}
         {pair && (
@@ -1164,16 +1256,14 @@ function App() {
               value={pair.id}
               onChange={(e) => {
                 secondY.current = 0;
-                setPair({ ...pair, id: e.target.value });
+                setPair({ ...pair, id: e.target.value, url: undefined });
               }}
             >
-              {docs
-                .filter((d) => !d.url)
-                .map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
+              {docs.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
             </select>
             <button
               onClick={() => setPair({ ...pair, vertical: !pair.vertical })}
@@ -1774,151 +1864,212 @@ function App() {
             ))}
           </section>
         )}
-        <div
-          className="panes"
-          onDragOver={e => e.preventDefault()}
-          onDrop={e => {
-            const key = e.dataTransfer.getData("application/x-intarsia-tab");
-            const tab = docs.find(d => d.id === key);
-            if (!tab) return;
-            const box = e.currentTarget.getBoundingClientRect();
-            const x = (e.clientX - box.left) / box.width;
-            const y = (e.clientY - box.top) / box.height;
-            if (!doc || tab.url || Math.min(x, 1-x, y, 1-y) > 0.22) {
-              open(tab);
-              return;
-            }
-            const vertical = Math.min(y, 1-y) < Math.min(x, 1-x);
-            secondY.current = 0;
-            expand(false);
-            setPair({ id:key, vertical, reverse:(vertical ? y : x) > 0.5, pinned:false });
-          }}
-          style={{
-            flexDirection: pair?.vertical
-              ? pair.reverse
-                ? "column-reverse"
-                : "column"
-              : pair?.reverse
-                ? "row-reverse"
-                : "row",
+        <Workspace
+          enabled={free}
+          docs={docs}
+          figures={figs.filter(eligible)}
+          current={doc}
+          hidden={!!remote || table || palette !== null || !!draft}
+          pick={pickPanel}
+          onExit={() => dock(false)}
+          initial={layout}
+          save={setLayout}
+          onLayout={() => reflow((v) => v + 1)}
+          notes={notes.filter((n) => !n.deleted)}
+          edit={(key, text) => {
+            const n = notes.find((n) => n.id === key);
+            if (n) editNote(n, text);
           }}
         >
-          {split && pdfDoc && (
-            <div className="reader" ref={second} style={expanded ? {display:"none"} : undefined}>
-              <HeadlessPdf
-                key={split}
-                restoreY={secondY.current}
-                src={split}
-                rotation={0}
-                zoom={0.75}
-                crop={false}
-                select={(s) => {
-                  const item = {
-                    exact: "",
-                    capturedAt: Date.now(),
-                    ...s,
-                    id: crypto.randomUUID(),
-                    doc: pdfDoc,
-                  } as Anchor;
-                  A(item);
-                  remember((old) => ({ ...old, secondary: item }));
-                  P(true);
-                }}
-              />
-            </div>
-          )}
-          <div className="reader" ref={area}>
-            {shot && (
-              <img
-                src={shot}
-                draggable={false}
-                alt="範囲を選択"
-                style={{ width: "100%", height: "100%", cursor: "crosshair" }}
-                onPointerDown={(e) => {
-                  const el = e.currentTarget,
-                    r = el.getBoundingClientRect(),
-                    x = e.clientX - r.x,
-                    y = e.clientY - r.y;
-                  el.setPointerCapture(e.pointerId);
-                  el.onpointerup = (end) => {
-                    const u = Math.min(r.width, Math.max(0, end.clientX - r.x)),
-                      v = Math.min(r.height, Math.max(0, end.clientY - r.y));
-                    const c = document.createElement("canvas"),
-                      sx = el.naturalWidth / r.width,
-                      sy = el.naturalHeight / r.height;
-                    c.width = Math.abs(x - u) * sx;
-                    c.height = Math.abs(y - v) * sy;
-                    if (c.width < 2 || c.height < 2) return;
-                    c.getContext("2d")!.drawImage(
-                      el,
-                      Math.min(x, u) * sx,
-                      Math.min(y, v) * sy,
-                      c.width,
-                      c.height,
-                      0,
-                      0,
-                      c.width,
-                      c.height,
-                    );
-                    pick({ exact: "", url: doc?.url, image: c.toDataURL() });
-                    setShot("");
-                  };
-                }}
-              />
-            )}
-            {!doc ? (
-              <div className="empty">
-                <button onClick={pdf}>PDFを開く</button>
-                {address}
-                {docs.length > 0 && (
-                  <section className="recent" aria-label="最近の資料">
-                    <strong>最近の資料</strong>
-                    {docs.slice(0, 8).map(d =>
-                      <button key={d.id} title={d.name} onClick={() => open(d)}>{d.name}</button>
-                    )}
-                  </section>
-                )}
+          <div
+            className="panes"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              const key = e.dataTransfer.getData("application/x-intarsia-tab");
+              const tab = docs.find((d) => d.id === key);
+              if (!tab) return;
+              const box = e.currentTarget.getBoundingClientRect();
+              const x = (e.clientX - box.left) / box.width;
+              const y = (e.clientY - box.top) / box.height;
+              if (free || !doc || Math.min(x, 1 - x, y, 1 - y) > 0.22) {
+                open(tab);
+                return;
+              }
+              const vertical = Math.min(y, 1 - y) < Math.min(x, 1 - x);
+              secondY.current = 0;
+              expand(false);
+              setPair({
+                id: key,
+                vertical,
+                reverse: (vertical ? y : x) > 0.5,
+                pinned: false,
+              });
+            }}
+            style={{
+              flexDirection: pair?.vertical
+                ? pair.reverse
+                  ? "column-reverse"
+                  : "column"
+                : pair?.reverse
+                  ? "row-reverse"
+                  : "row",
+            }}
+          >
+            {webDoc && (
+              <div
+                className="reader"
+                ref={second}
+                style={expanded ? { display: "none" } : undefined}
+              >
+                <WebPane
+                  key={webDoc.id}
+                  doc={{ ...webDoc, url: pair?.url || webDoc.url }}
+                  pane={"pane:second:" + webDoc.id}
+                  save={(url) =>
+                    setPair((old) =>
+                      old?.id === webDoc.id && old.url !== url
+                        ? { ...old, url }
+                        : old,
+                    )
+                  }
+                  hidden={
+                    expanded || !!remote || table || palette !== null || !!draft
+                  }
+                  pick={pickPanel}
+                />
               </div>
-            ) : src ? (
-              <HeadlessPdf
-                onPage={(page, total) => setPosition({ page, total })}
-                tools={tools}
-                go={go}
-                hit={hit}
-                annotations={notes
-                  .filter((n) => !n.deleted)
-                  .flatMap((n) =>
-                    n.refs
-                      .filter((a) => a.doc.id === id && a.rects)
-                      .flatMap((a) =>
-                        Object.entries(a.rects!).map(([key, rects]) => ({
-                          page: Number(key) + 1,
-                          y: rects[0]?.origin?.y ?? rects[0]?.y ?? 0,
-                          label: n.body || a.exact || "無題",
-                          open: () => {
-                            B(n.id);
-                            A(a);
-                            P(true);
-                          },
-                        })),
-                      ),
+            )}
+            {split && pdfDoc && (
+              <div
+                className="reader"
+                ref={second}
+                style={expanded ? { display: "none" } : undefined}
+              >
+                <HeadlessPdf
+                  key={split}
+                  restoreY={secondY.current}
+                  src={split}
+                  rotation={0}
+                  zoom={0.75}
+                  crop={false}
+                  select={(s) => {
+                    const item = {
+                      exact: "",
+                      capturedAt: Date.now(),
+                      ...s,
+                      id: crypto.randomUUID(),
+                      doc: pdfDoc,
+                    } as Anchor;
+                    A(item);
+                    remember((old) => ({ ...old, secondary: item }));
+                    P(true);
+                  }}
+                />
+              </div>
+            )}
+            <div className="reader" ref={area}>
+              {shot && (
+                <img
+                  src={shot}
+                  draggable={false}
+                  alt="範囲を選択"
+                  style={{ width: "100%", height: "100%", cursor: "crosshair" }}
+                  onPointerDown={(e) => {
+                    const el = e.currentTarget,
+                      r = el.getBoundingClientRect(),
+                      x = e.clientX - r.x,
+                      y = e.clientY - r.y;
+                    el.setPointerCapture(e.pointerId);
+                    el.onpointerup = (end) => {
+                      const u = Math.min(
+                          r.width,
+                          Math.max(0, end.clientX - r.x),
+                        ),
+                        v = Math.min(r.height, Math.max(0, end.clientY - r.y));
+                      const c = document.createElement("canvas"),
+                        sx = el.naturalWidth / r.width,
+                        sy = el.naturalHeight / r.height;
+                      c.width = Math.abs(x - u) * sx;
+                      c.height = Math.abs(y - v) * sy;
+                      if (c.width < 2 || c.height < 2) return;
+                      c.getContext("2d")!.drawImage(
+                        el,
+                        Math.min(x, u) * sx,
+                        Math.min(y, v) * sy,
+                        c.width,
+                        c.height,
+                        0,
+                        0,
+                        c.width,
+                        c.height,
+                      );
+                      pick({ exact: "", url: doc?.url, image: c.toDataURL() });
+                      setShot("");
+                    };
+                  }}
+                />
+              )}
+              {!doc ? (
+                <div className="empty">
+                  <button onClick={pdf}>PDFを開く</button>
+                  {address}
+                  {docs.length > 0 && (
+                    <section className="recent" aria-label="最近の資料">
+                      <strong>最近の資料</strong>
+                      {docs.slice(0, 8).map((d) => (
+                        <button
+                          key={d.id}
+                          title={d.name}
+                          onClick={() => open(d)}
+                        >
+                          {d.name}
+                        </button>
+                      ))}
+                    </section>
                   )}
-                jump={jump}
-                outline={doc.outline ? undefined : (items) => outline(items)}
-                restoreY={
-                  offsets.current[id] ?? (saved?.id === id ? saved?.offset : 0)
-                }
-                rotation={doc.rotation || 0}
-                marks={sel?.doc.id === doc.id ? sel.rects : undefined}
-                key={src + doc.zoom + ":" + (doc.rotation || 0)}
-                src={src}
-                zoom={doc.zoom}
-                crop={crop}
-                select={pick}
-              />
-            ) : null}
+                </div>
+              ) : src ? (
+                <HeadlessPdf
+                  onPage={(page, total) => setPosition({ page, total })}
+                  tools={tools}
+                  go={go}
+                  hit={hit}
+                  annotations={notes
+                    .filter((n) => !n.deleted)
+                    .flatMap((n) =>
+                      n.refs
+                        .filter((a) => a.doc.id === id && a.rects)
+                        .flatMap((a) =>
+                          Object.entries(a.rects!).map(([key, rects]) => ({
+                            page: Number(key) + 1,
+                            y: rects[0]?.origin?.y ?? rects[0]?.y ?? 0,
+                            label: n.body || a.exact || "無題",
+                            open: () => {
+                              B(n.id);
+                              A(a);
+                              P(true);
+                            },
+                          })),
+                        ),
+                    )}
+                  jump={jump}
+                  outline={doc.outline ? undefined : (items) => outline(items)}
+                  restoreY={
+                    offsets.current[id] ??
+                    (saved?.id === id ? saved?.offset : 0)
+                  }
+                  rotation={doc.rotation || 0}
+                  marks={sel?.doc.id === doc.id ? sel.rects : undefined}
+                  key={src + doc.zoom + ":" + (doc.rotation || 0)}
+                  src={src}
+                  zoom={doc.zoom}
+                  crop={crop}
+                  select={pick}
+                />
+              ) : null}
+            </div>
           </div>
-        </div>
+        </Workspace>
         {panel && (
           <aside>
             <section>
@@ -2444,12 +2595,12 @@ function App() {
                   </article>
                 ))}
               {sel && <button onClick={() => R([...refs, sel])}>添付</button>}
-              {pair &&
+              {(pair || free) &&
                 Object.values(latest)
                   .filter(
                     (a) =>
                       a.id !== sel?.id &&
-                      (a.doc.id === id || a.doc.id === pair.id) &&
+                      (free || a.doc.id === id || a.doc.id === pair?.id) &&
                       !refs.some((r) => r.id === a.id),
                   )
                   .map((a) => (

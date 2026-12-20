@@ -7,7 +7,7 @@ import {
 import React, { useMemo } from "react";
 import { createPluginRegistration as plugin } from "@embedpdf/core";
 import { EmbedPDF } from "@embedpdf/core/react";
-import { usePdfiumEngine } from "@embedpdf/engines/react";
+import type { createPdfiumEngine } from "@embedpdf/engines/pdfium-direct-engine";
 import {
   DocumentManagerPluginPackage,
   DocumentContent,
@@ -170,17 +170,47 @@ export function HeadlessPdf({
   select: (s: object) => void;
 }) {
   const slot = React.useId();
-  const { engine, error } = usePdfiumEngine({
-    wasmUrl,
-    worker: false,
-    fontFallback: null,
-  });
+  // A tab can close before WASM finishes loading. The SDK 2.15.1 hook
+  // only tears down an engine already assigned at unmount.
+  type Engine = Awaited<ReturnType<typeof createPdfiumEngine>>;
+  const [engine, setEngine] = React.useState<Engine>();
+  const [error, setError] = React.useState<Error>();
+  React.useEffect(() => {
+    let closed = false,
+      owned: Engine | undefined;
+    const dispose = async (value: Engine) => {
+      try {
+        await value.closeAllDocuments().toPromise();
+      } finally {
+        value.destroy();
+      }
+    };
+    import("@embedpdf/engines/pdfium-direct-engine")
+      .then(async (sdk) => {
+        if (closed) return;
+        const value = await sdk.createPdfiumEngine(wasmUrl, {
+          fontFallback: null,
+          encoderPoolSize: 1,
+        });
+        if (closed) return dispose(value);
+        owned = value;
+        setEngine(value);
+      })
+      .catch((e) => {
+        if (!closed) setError(e);
+      });
+    return () => {
+      closed = true;
+      if (owned) void dispose(owned).catch(console.warn);
+    };
+  }, []);
   const initialY = React.useRef(restoreY);
   React.useEffect(() => {
     const target = initialY.current;
     if (!engine || !target) return;
     const root = document.getElementById(slot);
-    let tries = 0, stable = 0;
+    let tries = 0,
+      stable = 0;
     const stop = () => {
       clearInterval(timer);
       for (const event of ["pointerdown", "wheel", "keydown"])
@@ -189,7 +219,8 @@ export function HeadlessPdf({
     const timer = setInterval(() => {
       if (++tries > 100) return stop();
       const node = root?.querySelector("[data-viewport]");
-      if (!node || !root?.querySelector("[data-page]") || !node.clientHeight) return;
+      if (!node || !root?.querySelector("[data-page]") || !node.clientHeight)
+        return;
       const y = Math.min(target, node.scrollHeight - node.clientHeight);
       if (y <= 0) return;
       if (Math.abs(node.scrollTop - y) >= 1) {
@@ -205,6 +236,8 @@ export function HeadlessPdf({
   React.useEffect(
     () => () => {
       alive.current = false;
+      if (jump) jump.current = null;
+      if (tools) tools.current = null;
     },
     [],
   );

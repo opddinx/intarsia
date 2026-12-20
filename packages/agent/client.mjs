@@ -1,4 +1,4 @@
-import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { Readable, Writable } from "node:stream";
 import { client, ndJsonStream } from "@agentclientprotocol/sdk";
@@ -14,7 +14,7 @@ export async function connectAgent(
   await mkdir(cwd, { recursive: true });
   const child = launch(
     process.execPath,
-    [createRequire(import.meta.url).resolve("@agentclientprotocol/codex-acp")],
+    [fileURLToPath(new URL("./temporary.mjs", import.meta.url))],
     {
       env: {
         ...process.env,

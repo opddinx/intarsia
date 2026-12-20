@@ -19,6 +19,7 @@ for (const file of [
   "dist",
   "package.json",
   "packages/agent/client.mjs",
+  "packages/agent/temporary.mjs",
   "packages/agent/scope.mjs",
   "packages/widgets/revisions.mjs",
   "packages/reader-web/quote.mjs",

@@ -390,6 +390,95 @@ nav [role="alert"] {
   min-height: 0;
   background: #f4f4f1;
 }
+.workspace,
+.webPane,
+.dockRoot,
+.webFrame,
+.dockSlot,
+.dockSlot > .panes {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.workspace,
+.webPane {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.webPane > input {
+  flex: none;
+}
+.webPane .paneTools input {
+  min-width: 42px;
+}
+.dockSlot {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+.dockSlot > textarea {
+  flex: 1;
+  margin: 10px;
+  resize: none;
+}
+.paneTools {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px;
+  overflow-x: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.paneTools select {
+  max-width: 150px;
+  min-height: 28px;
+  color: inherit;
+  background: inherit;
+}
+.paneTools button {
+  flex-shrink: 0;
+}
+.dockRoot .dv-tab {
+  font-size: 13px;
+}
+.workspace .paneTools {
+  background: #f4f4f1;
+  color: #202322;
+  gap: 8px;
+  padding: 4px 8px;
+}
+.paneTools select {
+  border: 1px solid #bcc5c2;
+  border-radius: 4px;
+}
+.paneTools[role="group"] button:first-of-type {
+  background: #17665e;
+  color: white;
+}
+.workspace .dockSlot > textarea {
+  padding: 12px;
+  line-height: 1.65;
+  color: #202322;
+  background: white;
+}
+@media (prefers-color-scheme: dark) {
+  .workspace .paneTools,
+  .workspace .dockSlot > textarea {
+    background: #222528;
+    color: #eceeeb;
+  }
+  .paneTools select {
+    border-color: #525955;
+  }
+}
+@media (max-width: 959px) {
+  .workspace:has(+ aside) {
+    display: none;
+  }
+}
 @media (prefers-color-scheme: dark) {
   .panes {
     background: #383d3f;
