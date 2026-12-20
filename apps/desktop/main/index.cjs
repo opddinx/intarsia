@@ -107,7 +107,11 @@ app.whenReady().then(() => {
     if (typeof id !== "string") throw Error("DENIED");
     if (/^[a-f0-9]{64}$/.test(id))
       return new Uint8Array(await fs.readFile(path.join(dir, id + ".pdf")));
-    if (!["layout", "notes", "turns", "widgets", "edges"].includes(id))
+    if (
+      !["layout", "notes", "turns", "widgets", "edges", "preferences"].includes(
+        id,
+      )
+    )
       throw Error("権限外の資料またはセッション");
     return JSON.parse(
       db.prepare("SELECT value FROM records WHERE id=?").get(id)?.value ??
@@ -117,7 +121,9 @@ app.whenReady().then(() => {
   ipcMain.handle("write", (e, id, value) => {
     trusted(e);
     if (
-      !["layout", "notes", "turns", "widgets", "edges"].includes(id) ||
+      !["layout", "notes", "turns", "widgets", "edges", "preferences"].includes(
+        id,
+      ) ||
       typeof value !== "string" ||
       value.length > 32000000
     )

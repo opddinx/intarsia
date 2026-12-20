@@ -57,7 +57,7 @@ type Edge = { a: Anchor; b: Anchor; label: string; confirmed: boolean };
 const links: Edge[] = (await api.read("edges")) || [];
 const prior = (await api.read("turns")) || [];
 const actions = {
-  訳す: "選択範囲だけを日本語訳。前置き不要",
+  訳す: "選択範囲だけを{言語}訳。前置き不要",
   短く: "100字以内で要約",
   補足: "前提知識と原文を区別して説明",
   導出: "仮定と途中式を示して導出",
@@ -65,7 +65,16 @@ const actions = {
   図解: "図解して",
   質問: "",
 };
+type Preferences = {
+  language: string;
+  prompts: Record<string, string>;
+  hidden: string[];
+};
+const defaults: Preferences = { language: "", prompts: actions, hidden: [] };
+const preferences: Preferences = (await api.read("preferences")) || defaults;
 function App() {
+  const [options, setOptions] = useState(preferences);
+  const [draft, setDraft] = useState<Preferences>();
   const [docs, D] = useState<Doc[]>(saved?.docs || []),
     [id, I] = useState(""),
     [url, U] = useState(""),
@@ -917,23 +926,114 @@ function App() {
           <aside>
             <section>
               <div>
-                {Object.entries(actions).map(([name, value]) => (
-                  <button
-                    key={name}
-                    onClick={() => {
-                      F(value);
-                      if (sel)
-                        R(
-                          name === "比較"
-                            ? [...refs.filter((a) => a.id !== sel.id), sel]
-                            : [sel],
+                {Object.entries(actions)
+                  .filter(([name]) => !options.hidden.includes(name))
+                  .map(([name, value]) => (
+                    <button
+                      key={name}
+                      onClick={() => {
+                        const instruction = options.prompts[name] ?? value;
+                        const language = options.language.trim();
+                        F(
+                          instruction.includes("{言語}")
+                            ? instruction.replaceAll(
+                                "{言語}",
+                                () => language || "日本語",
+                              )
+                            : [instruction, language && "回答言語は" + language]
+                                .filter(Boolean)
+                                .join("\n"),
                         );
-                    }}
-                  >
-                    {name}
-                  </button>
-                ))}
+                        if (sel)
+                          R(
+                            name === "比較"
+                              ? [...refs.filter((a) => a.id !== sel.id), sel]
+                              : [sel],
+                          );
+                      }}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                <button
+                  aria-label="読解操作の設定"
+                  aria-expanded={!!draft}
+                  onClick={() => setDraft(draft ? undefined : options)}
+                >
+                  設定
+                </button>
               </div>
+              {draft && (
+                <form
+                  style={{ display: "grid", gap: 8, padding: "12px 0" }}
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    try {
+                      await api.write("preferences", draft);
+                      setOptions(draft);
+                      setDraft(undefined);
+                    } catch {
+                      E("設定を保存できませんでした");
+                    }
+                  }}
+                >
+                  <label>
+                    回答言語
+                    <input
+                      placeholder="訳の既定は日本語"
+                      maxLength={60}
+                      value={draft.language}
+                      onChange={(e) =>
+                        setDraft({ ...draft, language: e.target.value })
+                      }
+                    />
+                  </label>
+                  {Object.entries(actions).map(([key, initial]) => (
+                    <div key={key}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          style={{ minWidth: 0 }}
+                          checked={!draft.hidden.includes(key)}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              hidden: e.target.checked
+                                ? draft.hidden.filter((x) => x !== key)
+                                : [...draft.hidden, key],
+                            })
+                          }
+                        />
+                        {key}を表示
+                      </label>
+                      <input
+                        aria-label={key + "の指示"}
+                        style={{ width: "100%" }}
+                        maxLength={2000}
+                        value={draft.prompts[key] ?? initial}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            prompts: {
+                              ...draft.prompts,
+                              [key]: e.target.value,
+                            },
+                          })
+                        }
+                      />
+                    </div>
+                  ))}
+                  <div>
+                    <button>設定を保存</button>
+                    <button type="button" onClick={() => setDraft(defaults)}>
+                      初期値に戻す
+                    </button>
+                    <button type="button" onClick={() => setDraft(undefined)}>
+                      取消
+                    </button>
+                  </div>
+                </form>
+              )}
               <blockquote>
                 {sel?.image && (
                   <img style={{ maxWidth: "100%" }} src={sel.image} />

@@ -1,6 +1,6 @@
 # 2026-12-20 デスクトップ開発版の受け入れ結果
 
-T01〜T12の対象操作を検証。Windowsローカルで実エージェントと外部URLを使用し、[Windows・macOS CI](https://github.com/opddinx/intarsia/actions/runs/50608338890)では型検査、単体試験、ビルド、復旧試験、未署名配布版の統合試験を確認した。試験用の入力は scripts/fixtures.mjs で生成。Node 22.16.0、Electron 45.8.2。判定は下記の操作と入力に限る。[計画](plan.md)の全機能や一般配布の承認を意味しない。
+T01〜T12の対象操作を検証。Windowsローカルで実エージェントと外部URLを使用し、[Windows・macOS CI](https://github.com/opddinx/intarsia/actions/runs/50608974451)では型検査、単体試験、ビルド、復旧試験、未署名配布版の統合試験を確認した。試験用の入力は scripts/fixtures.mjs で生成。Node 22.16.0、Electron 45.8.2。判定は下記の操作と入力に限る。[計画](plan.md)の全機能や一般配布の承認を意味しない。
 
 ## 個別に通った試験
 
@@ -23,7 +23,7 @@ T01〜T12の対象操作を検証。Windowsローカルで実エージェント�
 |T03|PASS|--public でGitHubのrobots.txt選択と非表示時のフォーカス確認。ローカル記事でSPA履歴、再読込、PDF分割、最大化、タブごとの履歴、長い表と別オリジンiframeの切り抜きを検証。|
 |T04|PASS|実記事の段落追加後にJへ復帰。複製と消失で保留し、元の段落へ手動再接続後も元のJを表示。|
 |T05|PASS|--reading 実ACP応答前にPDFから記事へ切替。PDF単独、重複添付除外後のPDF＋Web、実送信ブロックと添付のダイジェスト一致、停止後の履歴件数を検査。|
-|T06|PASS|--reading 同一段落で7操作。原文の式、100字以内、前提区別、[導出の仮定・数式](evidence/derivation.png)と投影直線を目視。単独比較は資料不足と回答。2件比較はT05。4文字を保存し編集、親回答と記事リンクを操作。|
+|T06|PASS|--reading 同一段落で7操作。原文の式、100字以内、前提区別、[導出の仮定・数式](evidence/derivation.png)と投影直線を目視。単独比較は資料不足と回答。2件比較はT05。4文字を保存し編集、親回答と記事リンクを操作。[操作設定](evidence/preferences.png)を編集し再起動後の英語訳・20語の要約指示、補足の非表示と初期化を確認。設定試験は送信前まで。|
 |T07|PASS|--figure 実Codexで[点群と楕円](evidence/t07-0.png)、[RMS](evidence/t07-1.png)、[配色とReset](evidence/t07-2.png)を順に生成。各版のソースは同名.js.txt。深度4/8のσと固定8点のRMS 1.119083、一定深度0を照合。構文エラーで版3を維持。版1に戻し、終了前に[Webの別の式](evidence/t07-web.png)へ複製。f=800の原版で40/20px、f=600の複製で深度4と8の横σは30と15px。scripts/offline.mjs にバックアップ先を渡して再起動し複製だけ深度8、原版4を確認。|
 |T08|PASS|offline.mjs で混在メモ編集・図固定後にページ移動、再起動。サーバー停止中も保存抜粋、版、深度8、PDFスクロール814pxを復元。|
 |T09|PASS|isolation.mjs 実記事の指示を翻訳として実ACPへ渡し、別セッション読取拒否、保存データ不変、図のHTTP・file拒否と受信0件、無限ループ停止を確認。[実CodexのMCP取得](evidence/mcp.png)を確認。別の送信ID、許可外の引用IDの保存を拒否し、許可内も提案のみ。|
@@ -40,6 +40,7 @@ node --test tests/quote.test.mjs tests/widget.test.mjs
 node scripts/smoke.mjs --outline --public
 node scripts/smoke.mjs --live --screens
 node scripts/smoke.mjs --windows-ime
+node scripts/smoke.mjs --preferences
 node scripts/scope.mjs --live
 node scripts/smoke.mjs --mcp
 node scripts/smoke.mjs --reading

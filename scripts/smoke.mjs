@@ -327,6 +327,15 @@ try {
       throw Error("IME");
     assert.equal(await field.inputValue(), "変換中");
   }
+  if (process.argv.includes("--preferences")) {
+    await page.getByLabel("読解操作の設定").click();
+    await page.getByLabel("回答言語").fill("英語");
+    await page.getByLabel("短くの指示").fill("20語で要約");
+    await page.getByLabel("補足を表示").uncheck();
+    await page.screenshot({ path: "docs/evidence/preferences.png" });
+    await page.getByText("設定を保存").click();
+    await page.getByText("設定を保存").waitFor({ state: "detached" });
+  }
   await page.getByText("ペインを閉じる").click();
   await app.close();
   app = await launch(profile);
@@ -338,6 +347,26 @@ try {
   if (reopened.some((x, i) => Math.abs(x - base[i]) > 2))
     throw Error("restart");
   console.log("T01 PASS", reopened);
+  if (process.argv.includes("--preferences")) {
+    await page.getByText("メモ", { exact: true }).click();
+    assert.equal(await page.getByText("補足", { exact: true }).count(), 0);
+    await page.getByText("訳す", { exact: true }).click();
+    assert.match(
+      await page.getByLabel("指示", { exact: true }).inputValue(),
+      /英語訳/,
+    );
+    await page.getByText("短く", { exact: true }).click();
+    assert.equal(
+      await page.getByLabel("指示", { exact: true }).inputValue(),
+      "20語で要約\n回答言語は英語",
+    );
+    await page.getByLabel("読解操作の設定").click();
+    await page.getByText("初期値に戻す").click();
+    await page.getByText("設定を保存").click();
+    await page.getByText("補足", { exact: true }).waitFor();
+    await page.getByText("ペインを閉じる").click();
+    console.log("Preferences PASS");
+  }
   if (process.argv.includes("--reading")) {
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).first().click();
