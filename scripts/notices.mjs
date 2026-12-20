@@ -5,6 +5,7 @@ for(const name of Object.keys({...p.dependencies,...p.devDependencies}).sort()){
 text+='\nEmbedPDF includes PDFium and font-related transitive assets. Their redistribution notices require a separate full audit before public distribution. The official MCP Apps PDF Server source is comparison-only under .local and is not shipped. No root license has been selected.\n';
 for (const [name, file] of [
   ['diff', 'LICENSE'],
+  ['lucide-react', 'LICENSE'],
   ['@citation-js/core', 'LICENSE.md'],
   ['@citation-js/plugin-bibtex', 'LICENSE.md'],
 ]) {

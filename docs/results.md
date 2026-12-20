@@ -1,5 +1,42 @@
 # 2026-12-20 デスクトップ開発版の受け入れ結果
 
+## 閲覧画面の再設計
+
+[615b3df](https://github.com/opddinx/intarsia/commit/615b3df) をWindowsで実行。型検査、Node単体試験9件、scope.mjs、ビルドを通過。[WindowsとmacOSの配布版CI](https://github.com/opddinx/intarsia/actions/runs/50632932514)も成功。実Codexと日本語IME、外部URL、目視確認はWindowsのみ。以降の古い画面と結果は改修前の記録。
+
+| 試験 | 判定 | 今回の確認内容 |
+|---|---|---|
+| T01 | PASS | 2番目のJの四隅は再起動後もページ相対で (52,126)–(57,138)。倍率、回転、ペイン開閉を検査 |
+| T02 | PASS | 段・ページをまたぐ選択、式の矩形、画像PDFと保存後の座標を確認 |
+| T03 | PASS | 実URL、試験記事、WebからのPDF、履歴、SPA、分割、副画面選択、最大化、5面配置の復元 |
+| T04 | PASS | 追記後の同一文字、重複・消失時の保留、[位置の再指定](evidence/reader-full-missing-1024-light.png) |
+| T05 | PASS | 実送信中のPDFからWebへの切替、明示した2件の添付と除外、停止を確認 |
+| T06 | PASS | 実回答7件、[数式](evidence/derivation.png)、4文字の再選択、親回答と原文への復帰、編集履歴。単独比較は添付不足と回答 |
+| T07 | PASS | [新規生成](evidence/t07-0.png) → [RMS追加](evidence/t07-1.png) → [配色とReset](evidence/t07-2.png)。実ソース3版を同名の .js.txt に保存。深度4から8でσが40/20から20/10、深度一定でRMS 0。構文エラー時に現行版を維持し、旧版に戻して[別の式に複製](evidence/t07-web.png)。オフラインで再起動し入力の独立性を確認 |
+| T08 | PASS | PDFとWebを含むメモ、固定図、編集、出典、追従と復元位置814pxを確認。[固定時の文書側](evidence/reader-pinned-1440-light.png) |
+| T09 | PASS | isolation.mjs で実接続。記事内の別資料取得・保存指示、生成物の外部通信とローカル読取、異常な図の停止と旧版維持を検査 |
+| T10 | PASS | 1440×900と1024×768、明暗、[200%](evidence/reader-zoom-1024-dark.png)、Windows IME、Tab・Esc、長いタブ名の省略、キーボードによるパネル移動。選択バーと文字の間隔を実測し「短く」の指示を確認 |
+| T11 | PASS | 章節編集、関連付け、確認・削除と再起動、引用候補を検査。[章節と関係図](evidence/reader-graph-1024-dark.png) |
+| T12 | PASS | 復旧、書き出し、原本ハッシュ、バックアップ、未署名配布版を確認。Windowsで起動用プロセスだけを終了する場合があったため、Electron本体のPIDを取得して終了を検証してから復元するよう修正 |
+
+### 画面確認と制限
+
+実エージェント試験は一時セッションを使用した。試験の前後でCodexの通常履歴とアーカイブの件数に変化はなく、Intarsiaの試験用作業フォルダーに対応する履歴も増えていない。
+
+[初回](evidence/reader-initial-1440-light.png)、[PDF](evidence/reader-pdf-1440-light.png)、[選択](evidence/reader-selection.png)、[Web](evidence/reader-full-article-1024-dark.png)、[翻訳](evidence/reader-full-translation-1440-light.png)、[自由配置](evidence/workspace-full.png)を確認。三段目の配置操作は「配置」で開く。設定が一つだけ折り返したため見出しへ移した。Webは本文を別ビューで描くため、Windowsのウィンドウ全体を撮影して選択と添付を照合した。
+
+PDFの選択バーは通常の主画面に表示し、上下に収まらない場合は右ペインを使う。Webと自由配置では操作を右ペインに集約した。DESIGN.mdのWeb文書操作列の一時切替や、原文の行と同じ高さへの注釈の自動整列は未実装。狭い分割や高倍率では原文に横スクロールが生じる。T10は上記の受け入れ操作に対する判定。
+
+再現には npm run fixtures と npm run build の後、node scripts/smoke.mjs を次の引数で別々に実行する。
+
+- `--screens --commands --windows-ime --outline --links --public --live`
+- `--reading`、続いて同じプロファイルで answers.mjs と history.mjs
+- `--figure`、続いて出力されたバックアップを `node scripts/offline.mjs <バックアップ先> --screens` に渡す
+
+補助試験は scripts 配下の workspace.mjs、studio.mjs、isolation.mjs、library.mjs、portable.mjs、recovery.mjs、package.mjs --test。初回は見出しと出典リンクの重複、閉じるボタンの名前の競合、タブ内の省略幅を測る対象の変更で停止した。修正後に各経路を再実行した。
+
+## 改修前の記録
+
 T01〜T12の対象操作を検証。Windowsローカルで実エージェントと外部URLを使用し、[Windows・macOS CI](https://github.com/opddinx/intarsia/actions/runs/50624314421)では型検査、単体試験、ビルド、復旧試験、未署名配布版の統合試験を確認した。試験用の入力は scripts/fixtures.mjs で生成。Node 22.16.0、Electron 45.8.2。判定は下記の操作と入力に限る。[計画](plan.md)の全機能や一般配布の承認を意味しない。
 
 ## 自由配置と連続使用

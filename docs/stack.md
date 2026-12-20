@@ -1,5 +1,7 @@
 # 技術選定と再利用の判断
 
+2026-12-20の画面改修では、[Readestの注釈画面](https://raw.githubusercontent.com/readest/readest/main/data/screenshots/annotations.png)で読書面と注釈一覧の幅、選択直近の操作列を確認した。[PaperLabの読書画面の公開例](https://raw.githubusercontent.com/khannoussi-malek/PaperLab/main/.github/assets/feature-reading.png)からは、強調箇所の近くで注釈を操作する構成を参考にした。両アプリの画像やコードは製品に含めていない。Dockviewは配置に使い、タブと選択操作は既存のReact画面にLucideを組み込んだ。ライセンスは THIRD_PARTY_NOTICES.md に収録。
+
 設計上の初期選定。組み合わせの動作はP0で検証する。利用する版、コミット、ライセンス、再配布条件、対応OS、検証結果を実装PRに記録する。インストール時に安定版を確認し、互換性のある組をlockfileで固定する。
 
 ## ホストの選択
