@@ -397,3 +397,10 @@ nav [role="alert"] {
   color: white;
   background: #114b45;
 }
+.excerpt {
+  white-space: pre-wrap;
+  max-height: 9em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

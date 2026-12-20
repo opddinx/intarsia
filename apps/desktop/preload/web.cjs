@@ -23,8 +23,19 @@ addEventListener("mouseup", () => {
     headings.length = Number(h.tagName[1]) - 1;
     headings.push(h.textContent.trim());
   }
+  const links = Array.from(document.links)
+    .filter(
+      (a) =>
+        range.intersectsNode(a) &&
+        /^https?:$/.test(a.protocol) &&
+        !a.username &&
+        !a.password,
+    )
+    .slice(0, 12)
+    .map((a) => ({ title: a.textContent.slice(0, 160), url: a.href }));
   ipcRenderer.send("web:selection", {
-    body:document.body.textContent,
+    links,
+    body: document.body.textContent,
     exact,
     prefix: before.toString().slice(-64),
     suffix: after.toString().slice(0, 64),

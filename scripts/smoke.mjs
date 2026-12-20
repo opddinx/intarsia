@@ -242,6 +242,29 @@ try {
           .executeJavaScript(code),
       code,
     );
+  if (process.argv.includes("--excerpt")) {
+    await mutate(
+      `const a=document.createElement("a");a.href="/proof";a.textContent="Proof of (fx/z, fy/z)";document.body.append(a);getSelection().selectAllChildren(a);dispatchEvent(new MouseEvent("mouseup"))`,
+    );
+    await page.getByText("選択を追加").click();
+    await page
+      .locator("[data-quote]")
+      .last()
+      .evaluate((el) =>
+        getSelection().setBaseAndExtent(el.firstChild, 9, el.firstChild, 21),
+      );
+    await page.getByText("選択部分を引用").click();
+    await page.getByText("引用全体に戻す").waitFor();
+    const ref = (
+      await page.evaluate(() => window.host.read("notes"))
+    )[0].refs.at(-1);
+    assert.equal(ref.excerpt, "(fx/z, fy/z)");
+    assert.ok(ref.headingPath.length && ref.links[0].url.endsWith("/proof"));
+    await page.screenshot({ path: "docs/evidence/excerpt.png" });
+    await page.getByText("引用全体に戻す").click();
+    await page.getByLabel(/^参照解除 Proof/).click();
+    console.log("excerpt PASS");
+  }
   const cite = page
     .locator("aside")
     .getByText("Projection notes", { exact: true })

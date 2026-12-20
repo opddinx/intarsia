@@ -32,6 +32,8 @@ type Anchor = {
   rects?: Record<string, any[]>;
   image?: string;
   original?: Anchor;
+  links?: { title: string; url: string }[];
+  excerpt?: string;
   prefix?: string;
   suffix?: string;
   headingPath?: string[];
@@ -103,14 +105,20 @@ function App() {
       return "";
     return selection.toString();
   }
+  const saveSeq = useRef(0);
   function save(n: Note) {
+    const ticket = ++saveSeq.current;
     const next = [n, ...notes.filter((x) => x.id !== n.id)];
     B(n.id);
     N(next);
     T("保存中");
     api.write("notes", next).then(
-      () => T("保存済み"),
-      () => T("未保存"),
+      () => {
+        if (ticket === saveSeq.current) T("保存済み");
+      },
+      () => {
+        if (ticket === saveSeq.current) T("未保存");
+      },
     );
   }
   async function reveal(a: Anchor) {
@@ -1509,7 +1517,64 @@ function App() {
                         {a.doc.name} {a.page && "p." + a.page}
                       </button>
                       {a.exact !== a.doc.name && (
-                        <div>{a.exact.slice(0, 80)}</div>
+                        <div className="excerpt" data-quote={a.id}>
+                          {a.excerpt || a.exact}
+                        </div>
+                      )}
+                      {a.headingPath?.length ? (
+                        <small>{a.headingPath.join(" › ")}</small>
+                      ) : null}
+                      {a.links?.map(({ title, url }, i) => (
+                        <button
+                          key={i}
+                          title={url}
+                          onClick={() =>
+                            open({
+                              id: crypto.randomUUID(),
+                              url,
+                              name: title || url,
+                              zoom: 1,
+                              page: 1,
+                            })
+                          }
+                        >
+                          ↗ {title || url}
+                        </button>
+                      ))}
+                      {a.exact.length > 1 && a.exact !== a.doc.name && (
+                        <button
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            const selection = getSelection(),
+                              node = selection?.anchorNode?.parentElement;
+                            const excerpt = selection?.toString() || "";
+                            if (
+                              !a.excerpt &&
+                              (!excerpt ||
+                                node?.dataset.quote !== a.id ||
+                                selection?.focusNode !==
+                                  selection?.anchorNode ||
+                                !a.exact.includes(excerpt))
+                            ) {
+                              E("引用内で残す範囲を選択してください");
+                              return;
+                            }
+                            E("");
+                            save({
+                              ...active,
+                              refs: active.refs.map((r) =>
+                                r.id === a.id
+                                  ? {
+                                      ...r,
+                                      excerpt: a.excerpt ? undefined : excerpt,
+                                    }
+                                  : r,
+                              ),
+                            });
+                          }}
+                        >
+                          {a.excerpt ? "引用全体に戻す" : "選択部分を引用"}
+                        </button>
                       )}
                       {a.original && (
                         <small style={{ display: "block" }}>
@@ -1530,6 +1595,19 @@ function App() {
                           }
                         >
                           ここに再接続
+                        </button>
+                      )}
+                      {active.refs.length > 1 && (
+                        <button
+                          aria-label={"参照解除 " + a.exact.slice(0, 40)}
+                          onClick={() =>
+                            save({
+                              ...active,
+                              refs: active.refs.filter((r) => r.id !== a.id),
+                            })
+                          }
+                        >
+                          参照解除
                         </button>
                       )}
                       {a.image && <img width="160" src={a.image} />}
