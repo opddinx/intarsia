@@ -361,3 +361,22 @@ button.internal:hover {
 nav [role="alert"] {
   flex-shrink: 0;
 }
+.panes {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+  background: #dddfdc;
+}
+.panes > .reader {
+  min-height: 0;
+  background: #f4f4f1;
+}
+@media (prefers-color-scheme: dark) {
+  .panes {
+    background: #383d3f;
+  }
+  .panes > .reader {
+    background: #191b1d;
+  }
+}

@@ -167,10 +167,13 @@ export function HeadlessPdf({
   zoom: number;
   select: (s: object) => void;
 }) {
+  const slot = React.useId();
   React.useEffect(() => {
     if (!restoreY) return;
     const timer = setInterval(() => {
-      const node = document.querySelector("[data-viewport]");
+      const node = document
+        .getElementById(slot)
+        ?.querySelector("[data-viewport]");
       if (node && node.scrollHeight > node.clientHeight) {
         node.scrollTop = restoreY;
         clearInterval(timer);
@@ -232,235 +235,247 @@ export function HeadlessPdf({
   if (error) return <p role="alert">{error.message}</p>;
   if (!engine) return null;
   return (
-    <EmbedPDF
-      onInitialized={async (registry) => {
-        if (onPage)
-          registry
-            .getPlugin("scroll")
-            ?.provides?.()
-            .onPageChange(({ pageNumber, totalPages }: any) => {
-              if (alive.current) onPage(pageNumber, totalPages);
-            });
-        if (jump)
-          jump.current = (pageNumber: number) =>
+    <div id={slot} style={{ height: "100%" }}>
+      <EmbedPDF
+        onInitialized={async (registry) => {
+          if (onPage)
             registry
               .getPlugin("scroll")
               ?.provides?.()
-              .forDocument("reader")
-              .scrollToPage({ pageNumber, behavior: "instant" });
-        if (outline || tools)
-          registry
-            .getPlugin("document-manager")
-            ?.provides?.()
-            .onDocumentOpened(async ({ document: d }: any) => {
-              if (!d) return;
-              if (tools) {
-                setPages(d);
-                tools.current = {
-                  pages: d.pages,
-                  search: (q: string) =>
-                    engine.searchAllPages(d, q).toPromise(),
-                };
-              }
-              if (!outline) return;
-              const { bookmarks } = await engine.getBookmarks(d).toPromise();
-              const flatten = (list: any[], level = 0): any[] =>
-                list.flatMap((b) => [
-                  {
-                    title: b.title,
-                    page:
-                      1 +
-                      (b.target?.destination?.pageIndex ??
-                        b.target?.action?.destination?.pageIndex ??
-                        0),
-                    level,
-                  },
-                  ...flatten(b.children || [], level + 1),
-                ]);
-              if (bookmarks?.length) return outline(flatten(bookmarks));
-              const items = [];
-              for (const p of d.pages) {
-                if (p.index % 4 === 0)
-                  await new Promise((r) => setTimeout(r, 16));
-                if (!alive.current) return;
-                const { runs } = await engine.getPageTextRuns(d, p).toPromise();
-                const title = runs
-                  .find((r) => r.fontSize >= 15 && r.text.trim())
-                  ?.text.trim();
-                if (title)
-                  items.push({ title, page: p.index + 1, guess: true });
-              }
-              if (alive.current) outline(items);
-            });
-        let seq = 0;
-        const cap = registry.getPlugin("selection")?.provides?.();
-        selection.current = cap.forDocument("reader");
-        cap.enableForMode("pointerMode", { enableSelection: true });
-        cap.onSelectionChange(async ({ selection }: any) => {
-          const token = ++seq;
-          if (!selection) {
-            pending.current = null;
-            return;
-          }
-          const deliver = async () => {
-            if (cropping.current) return;
-            const scope = cap.forDocument("reader");
-            const rects = scope.getHighlightRects();
-            const exact = (
-              await cap.getSelectedText("reader").toPromise()
-            ).join("\n");
-            if (alive.current && token === seq && exact && !cropping.current)
-              select({ exact, rects, page: Number(Object.keys(rects)[0]) + 1 });
-          };
-          if (dragging.current) pending.current = deliver;
-          else await deliver();
-        });
-      }}
-      engine={engine}
-      plugins={plugins}
-    >
-      <DocumentContent documentId="reader">
-        {({ isLoaded, isError }) =>
-          isError ? (
-            <p role="alert">PDFを開けません</p>
-          ) : isLoaded ? (
-            <GlobalPointerProvider
-              documentId="reader"
-              style={{ height: "100%" }}
-            >
-              <Viewport
-                data-viewport="pdf"
+              .onPageChange(({ pageNumber, totalPages }: any) => {
+                if (alive.current) onPage(pageNumber, totalPages);
+              });
+          if (jump)
+            jump.current = (pageNumber: number) =>
+              registry
+                .getPlugin("scroll")
+                ?.provides?.()
+                .forDocument("reader")
+                .scrollToPage({ pageNumber, behavior: "instant" });
+          if (outline || tools)
+            registry
+              .getPlugin("document-manager")
+              ?.provides?.()
+              .onDocumentOpened(async ({ document: d }: any) => {
+                if (!d) return;
+                if (tools) {
+                  setPages(d);
+                  tools.current = {
+                    pages: d.pages,
+                    search: (q: string) =>
+                      engine.searchAllPages(d, q).toPromise(),
+                  };
+                }
+                if (!outline) return;
+                const { bookmarks } = await engine.getBookmarks(d).toPromise();
+                const flatten = (list: any[], level = 0): any[] =>
+                  list.flatMap((b) => [
+                    {
+                      title: b.title,
+                      page:
+                        1 +
+                        (b.target?.destination?.pageIndex ??
+                          b.target?.action?.destination?.pageIndex ??
+                          0),
+                      level,
+                    },
+                    ...flatten(b.children || [], level + 1),
+                  ]);
+                if (bookmarks?.length) return outline(flatten(bookmarks));
+                const items = [];
+                for (const p of d.pages) {
+                  if (p.index % 4 === 0)
+                    await new Promise((r) => setTimeout(r, 16));
+                  if (!alive.current) return;
+                  const { runs } = await engine
+                    .getPageTextRuns(d, p)
+                    .toPromise();
+                  const title = runs
+                    .find((r) => r.fontSize >= 15 && r.text.trim())
+                    ?.text.trim();
+                  if (title)
+                    items.push({ title, page: p.index + 1, guess: true });
+                }
+                if (alive.current) outline(items);
+              });
+          let seq = 0;
+          const cap = registry.getPlugin("selection")?.provides?.();
+          selection.current = cap.forDocument("reader");
+          cap.enableForMode("pointerMode", { enableSelection: true });
+          cap.onSelectionChange(async ({ selection }: any) => {
+            const token = ++seq;
+            if (!selection) {
+              pending.current = null;
+              return;
+            }
+            const deliver = async () => {
+              if (cropping.current) return;
+              const scope = cap.forDocument("reader");
+              const rects = scope.getHighlightRects();
+              const exact = (
+                await cap.getSelectedText("reader").toPromise()
+              ).join("\n");
+              if (alive.current && token === seq && exact && !cropping.current)
+                select({
+                  exact,
+                  rects,
+                  page: Number(Object.keys(rects)[0]) + 1,
+                });
+            };
+            if (dragging.current) pending.current = deliver;
+            else await deliver();
+          });
+        }}
+        engine={engine}
+        plugins={plugins}
+      >
+        <DocumentContent documentId="reader">
+          {({ isLoaded, isError }) =>
+            isError ? (
+              <p role="alert">PDFを開けません</p>
+            ) : isLoaded ? (
+              <GlobalPointerProvider
                 documentId="reader"
-                style={{ height: "100%", overflow: "auto" }}
+                style={{ height: "100%" }}
               >
-                <Scroller
+                <Viewport
+                  data-viewport="pdf"
                   documentId="reader"
-                  renderPage={({ pageIndex, width, height }) => (
-                    <Rotate documentId="reader" pageIndex={pageIndex}>
-                      <PagePointerProvider
-                        onPointerDownCapture={() => {
-                          dragging.current = true;
-                        }}
-                        tabIndex={0}
-                        aria-label={
-                          "ページ " +
-                          (pageIndex + 1) +
-                          " 左右キーで移動、Shift併用で選択"
-                        }
-                        onKeyDown={(e: React.KeyboardEvent) => {
-                          if (
-                            !["ArrowLeft", "ArrowRight"].includes(e.key) ||
-                            !selection.current
-                          )
-                            return;
-                          e.preventDefault();
-                          const scope = selection.current,
-                            range = scope.getState().selection;
-                          const previous =
-                            range?.end.page === pageIndex
-                              ? range.end.index
-                              : -1;
-                          const end = {
-                            page: pageIndex,
-                            index: Math.max(
-                              0,
-                              previous + (e.key === "ArrowLeft" ? -1 : 1),
-                            ),
-                          };
-                          scope.setSelection({
-                            start: e.shiftKey && range ? range.start : end,
-                            end,
-                          });
-                        }}
-                        onDragStart={(e: React.DragEvent) => e.preventDefault()}
-                        data-page={pageIndex + 1}
-                        documentId="reader"
-                        pageIndex={pageIndex}
-                        style={{
-                          position: "relative",
-                          width,
-                          height,
-                          background: "white",
-                        }}
-                      >
-                        <RenderLayer
+                  style={{ height: "100%", overflow: "auto" }}
+                >
+                  <Scroller
+                    documentId="reader"
+                    renderPage={({ pageIndex, width, height }) => (
+                      <Rotate documentId="reader" pageIndex={pageIndex}>
+                        <PagePointerProvider
+                          onPointerDownCapture={() => {
+                            dragging.current = true;
+                          }}
+                          tabIndex={0}
+                          aria-label={
+                            "ページ " +
+                            (pageIndex + 1) +
+                            " 左右キーで移動、Shift併用で選択"
+                          }
+                          onKeyDown={(e: React.KeyboardEvent) => {
+                            if (
+                              !["ArrowLeft", "ArrowRight"].includes(e.key) ||
+                              !selection.current
+                            )
+                              return;
+                            e.preventDefault();
+                            const scope = selection.current,
+                              range = scope.getState().selection;
+                            const previous =
+                              range?.end.page === pageIndex
+                                ? range.end.index
+                                : -1;
+                            const end = {
+                              page: pageIndex,
+                              index: Math.max(
+                                0,
+                                previous + (e.key === "ArrowLeft" ? -1 : 1),
+                              ),
+                            };
+                            scope.setSelection({
+                              start: e.shiftKey && range ? range.start : end,
+                              end,
+                            });
+                          }}
+                          onDragStart={(e: React.DragEvent) =>
+                            e.preventDefault()
+                          }
+                          data-page={pageIndex + 1}
                           documentId="reader"
                           pageIndex={pageIndex}
-                        />
-                        {!crop && pages && go && (
-                          <Links {...{ engine, pages, pageIndex, zoom, go }} />
-                        )}
-                        {hit?.pageIndex === pageIndex &&
-                          hit.rects.map((r: any, i: number) => (
-                            <span
-                              data-match
-                              key={i}
-                              style={{
-                                position: "absolute",
-                                left: r.origin.x * zoom,
-                                top: r.origin.y * zoom,
-                                width: r.size.width * zoom,
-                                height: r.size.height * zoom,
-                                pointerEvents: "none",
-                                background: "#ffc50088",
-                                zIndex: 6,
-                              }}
-                            />
-                          ))}
-                        {marks?.[pageIndex]?.map((r, i) => {
-                          const size = {
-                            width: (rotation % 2 ? height : width) / zoom,
-                            height: (rotation % 2 ? width : height) / zoom,
-                          };
-                          const box = transformRect(
-                            size,
-                            r.origin
-                              ? r
-                              : { origin: { x: r.x, y: r.y }, size: r },
-                            0,
-                            zoom,
-                          );
-                          return (
-                            <span
-                              key={i}
-                              data-anchor={i}
-                              style={{
-                                position: "absolute",
-                                pointerEvents: "none",
-                                zIndex: 5,
-                                left: box.origin.x,
-                                top: box.origin.y,
-                                width: box.size.width,
-                                height: box.size.height,
-                                background: "#e9b02e55",
-                                outline: "1px solid #996600",
-                              }}
-                            />
-                          );
-                        })}
-                        {!crop && (
-                          <SelectionLayer
+                          style={{
+                            position: "relative",
+                            width,
+                            height,
+                            background: "white",
+                          }}
+                        >
+                          <RenderLayer
                             documentId="reader"
                             pageIndex={pageIndex}
                           />
-                        )}
-                        {crop && (
-                          <Crop
-                            page={pageIndex + 1}
-                            zoom={zoom}
-                            select={select}
-                          />
-                        )}
-                      </PagePointerProvider>
-                    </Rotate>
-                  )}
-                />
-              </Viewport>
-            </GlobalPointerProvider>
-          ) : null
-        }
-      </DocumentContent>
-    </EmbedPDF>
+                          {!crop && pages && go && (
+                            <Links
+                              {...{ engine, pages, pageIndex, zoom, go }}
+                            />
+                          )}
+                          {hit?.pageIndex === pageIndex &&
+                            hit.rects.map((r: any, i: number) => (
+                              <span
+                                data-match
+                                key={i}
+                                style={{
+                                  position: "absolute",
+                                  left: r.origin.x * zoom,
+                                  top: r.origin.y * zoom,
+                                  width: r.size.width * zoom,
+                                  height: r.size.height * zoom,
+                                  pointerEvents: "none",
+                                  background: "#ffc50088",
+                                  zIndex: 6,
+                                }}
+                              />
+                            ))}
+                          {marks?.[pageIndex]?.map((r, i) => {
+                            const size = {
+                              width: (rotation % 2 ? height : width) / zoom,
+                              height: (rotation % 2 ? width : height) / zoom,
+                            };
+                            const box = transformRect(
+                              size,
+                              r.origin
+                                ? r
+                                : { origin: { x: r.x, y: r.y }, size: r },
+                              0,
+                              zoom,
+                            );
+                            return (
+                              <span
+                                key={i}
+                                data-anchor={i}
+                                style={{
+                                  position: "absolute",
+                                  pointerEvents: "none",
+                                  zIndex: 5,
+                                  left: box.origin.x,
+                                  top: box.origin.y,
+                                  width: box.size.width,
+                                  height: box.size.height,
+                                  background: "#e9b02e55",
+                                  outline: "1px solid #996600",
+                                }}
+                              />
+                            );
+                          })}
+                          {!crop && (
+                            <SelectionLayer
+                              documentId="reader"
+                              pageIndex={pageIndex}
+                            />
+                          )}
+                          {crop && (
+                            <Crop
+                              page={pageIndex + 1}
+                              zoom={zoom}
+                              select={select}
+                            />
+                          )}
+                        </PagePointerProvider>
+                      </Rotate>
+                    )}
+                  />
+                </Viewport>
+              </GlobalPointerProvider>
+            ) : null
+          }
+        </DocumentContent>
+      </EmbedPDF>
+    </div>
   );
 }
 function Links({ engine, pages, pageIndex, zoom, go }: any) {

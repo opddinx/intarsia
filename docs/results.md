@@ -92,3 +92,7 @@ Windows node scripts/smoke.mjs --pdf-nav でFileを含むドロップイベン�
 ### 1.3
 
 Windows node scripts/smoke.mjs --links --public。HTTP接続を切断し再試行で復帰、ページ内検索1件、ネイティブクリックで[リンク先確認](evidence/pdf-link.png)後にpaper.pdfを別タブで描画。T03の公開URLも成功。PDF取込は拡張子.pdfの直接リンクを対象とし、Cookieやリダイレクトが必要な配信は対象外。
+
+### 1.4
+
+Windows node scripts/smoke.mjs --pdf-nav --outline。同じPDFの左右分割を上下に変更して入替・固定。[独立位置](evidence/split.png)200pxと900px、上下逆順を再起動後にも照合し分割解除。別資料はT03でWeb＋PDF。同時表示の第2面はPDF専用。

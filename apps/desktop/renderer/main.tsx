@@ -294,7 +294,53 @@ function App() {
   }
   const [shot, setShot] = useState(""),
     [split, setSplit] = useState("");
-  const pdfDoc = docs.find((d) => !d.url);
+  type Pair = {
+    id: string;
+    vertical: boolean;
+    reverse: boolean;
+    pinned: boolean;
+  };
+  const [pair, setPair] = useState<Pair | null>(saved?.pair || null);
+  const second = useRef<HTMLDivElement>(null);
+  const secondY = useRef<number>(saved?.secondY || 0);
+  const offsets = useRef<Record<string, number>>(saved?.offsets || {});
+  const pdfDoc = docs.find((d) => !d.url && d.id === pair?.id);
+  const candidate =
+    docs.find((d) => !d.url && d.id === id) || docs.find((d) => !d.url);
+  useEffect(() => {
+    let valid = true;
+    setSplit("");
+    if (pdfDoc)
+      api
+        .read(pdfDoc.id)
+        .then((data: any) => {
+          if (valid)
+            setSplit(
+              URL.createObjectURL(
+                new Blob([data], { type: "application/pdf" }),
+              ),
+            );
+        })
+        .catch(() => setPair(null));
+    return () => {
+      valid = false;
+    };
+  }, [pdfDoc?.id]);
+  const toggleSplit = () => {
+    if (pair) {
+      setPair(null);
+      return;
+    }
+    if (candidate) {
+      secondY.current = 0;
+      setPair({
+        id: candidate.id,
+        vertical: false,
+        reverse: false,
+        pinned: false,
+      });
+    }
+  };
   useEffect(
     () => () => {
       if (split) URL.revokeObjectURL(split);
@@ -415,7 +461,9 @@ function App() {
     setRemote("");
     E("");
     setCrop(false);
-    setSplit("");
+    if (currentInit.current && !pair?.pinned) setPair(null);
+    const previous = area.current?.querySelector("[data-viewport]");
+    if (previous && id) offsets.current[id] = previous.scrollTop;
     setPosition({ page: 1, total: 0 });
     setShot("");
     current.current = d?.id || "";
@@ -519,13 +567,30 @@ function App() {
         .write("layout", {
           docs,
           id,
+          pair,
+          secondY:
+            second.current?.querySelector("[data-viewport]")?.scrollTop ||
+            secondY.current,
+          offsets: {
+            ...offsets.current,
+            [id]:
+              area.current?.querySelector("[data-viewport]")?.scrollTop ??
+              offsets.current[id] ??
+              (saved?.id === id ? saved.offset : 0),
+          },
           offset:
-            area.current?.querySelector("[data-viewport]")?.scrollTop || 0,
+            area.current?.querySelector("[data-viewport]")?.scrollTop ??
+            offsets.current[id] ??
+            saved?.offset ??
+            0,
           selection: sel?.doc.id === id && !sel.doc.url ? sel : null,
         })
         .catch(() => E("配置を保存できません"));
-    const node = area.current;
+    const node = area.current?.parentElement;
     const scroll = () => {
+      secondY.current =
+        second.current?.querySelector("[data-viewport]")?.scrollTop ??
+        secondY.current;
       clearTimeout(timer);
       timer = window.setTimeout(saveLayout, 100);
     };
@@ -535,7 +600,7 @@ function App() {
       clearTimeout(timer);
       node?.removeEventListener("scroll", scroll, true);
     };
-  }, [docs, id, sel]);
+  }, [docs, id, sel, pair, split]);
   useEffect(
     () =>
       api.onSelection((s: any) => {
@@ -557,7 +622,7 @@ function App() {
     ro.observe(node);
     sync();
     return () => ro.disconnect();
-  }, [doc, error, side, panel, shot, split, palette, remote]);
+  }, [doc, error, side, panel, shot, split, palette, remote, pair]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (e.isComposing) return;
@@ -733,6 +798,46 @@ function App() {
         ))}
         <button onClick={() => open()}>＋</button>
         <span className="tab" />
+        {candidate && doc && (
+          <button onClick={toggleSplit}>{pair ? "分割解除" : "分割"}</button>
+        )}
+        {pair && (
+          <>
+            <select
+              aria-label="分割する資料"
+              style={{ maxWidth: 120 }}
+              value={pair.id}
+              onChange={(e) => {
+                secondY.current = 0;
+                setPair({ ...pair, id: e.target.value });
+              }}
+            >
+              {docs
+                .filter((d) => !d.url)
+                .map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+            </select>
+            <button
+              onClick={() => setPair({ ...pair, vertical: !pair.vertical })}
+            >
+              {pair.vertical ? "左右" : "上下"}
+            </button>
+            <button
+              onClick={() => setPair({ ...pair, reverse: !pair.reverse })}
+            >
+              入替
+            </button>
+            <button
+              aria-pressed={pair.pinned}
+              onClick={() => setPair({ ...pair, pinned: !pair.pinned })}
+            >
+              分割固定
+            </button>
+          </>
+        )}
         <button
           aria-label="コマンド"
           title="コマンド (Ctrl / ⌘ K)"
@@ -766,23 +871,6 @@ function App() {
             >
               {shot ? "解除" : "切り抜き"}
             </button>
-            {pdfDoc && (
-              <button
-                onClick={async () =>
-                  setSplit(
-                    split
-                      ? ""
-                      : URL.createObjectURL(
-                          new Blob([await api.read(pdfDoc.id)], {
-                            type: "application/pdf",
-                          }),
-                        ),
-                  )
-                }
-              >
-                {split ? "分割解除" : "分割"}
-              </button>
-            )}
             {address}
             <input
               placeholder="検索"
@@ -1150,82 +1238,99 @@ function App() {
             ))}
           </section>
         )}
-        {split && pdfDoc && (
-          <div className="reader">
-            <HeadlessPdf
-              src={split}
-              rotation={0}
-              zoom={0.75}
-              crop={false}
-              select={(s) => {
-                A({ ...s, id: crypto.randomUUID(), doc: pdfDoc });
-                P(true);
-              }}
-            />
-          </div>
-        )}
-        <div className="reader" ref={area}>
-          {shot && (
-            <img
-              src={shot}
-              draggable={false}
-              alt="範囲を選択"
-              style={{ width: "100%", height: "100%", cursor: "crosshair" }}
-              onPointerDown={(e) => {
-                const el = e.currentTarget,
-                  r = el.getBoundingClientRect(),
-                  x = e.clientX - r.x,
-                  y = e.clientY - r.y;
-                el.setPointerCapture(e.pointerId);
-                el.onpointerup = (end) => {
-                  const u = Math.min(r.width, Math.max(0, end.clientX - r.x)),
-                    v = Math.min(r.height, Math.max(0, end.clientY - r.y));
-                  const c = document.createElement("canvas"),
-                    sx = el.naturalWidth / r.width,
-                    sy = el.naturalHeight / r.height;
-                  c.width = Math.abs(x - u) * sx;
-                  c.height = Math.abs(y - v) * sy;
-                  if (c.width < 2 || c.height < 2) return;
-                  c.getContext("2d")!.drawImage(
-                    el,
-                    Math.min(x, u) * sx,
-                    Math.min(y, v) * sy,
-                    c.width,
-                    c.height,
-                    0,
-                    0,
-                    c.width,
-                    c.height,
-                  );
-                  pick({ exact: "", url: doc?.url, image: c.toDataURL() });
-                  setShot("");
-                };
-              }}
-            />
-          )}
-          {!doc ? (
-            <div className="empty">
-              <button onClick={pdf}>PDFを開く</button>
-              {address}
+        <div
+          className="panes"
+          style={{
+            flexDirection: pair?.vertical
+              ? pair.reverse
+                ? "column-reverse"
+                : "column"
+              : pair?.reverse
+                ? "row-reverse"
+                : "row",
+          }}
+        >
+          {split && pdfDoc && (
+            <div className="reader" ref={second}>
+              <HeadlessPdf
+                key={split}
+                restoreY={secondY.current}
+                src={split}
+                rotation={0}
+                zoom={0.75}
+                crop={false}
+                select={(s) => {
+                  A({ ...s, id: crypto.randomUUID(), doc: pdfDoc });
+                  P(true);
+                }}
+              />
             </div>
-          ) : src ? (
-            <HeadlessPdf
-              onPage={(page, total) => setPosition({ page, total })}
-              tools={tools}
-              go={go}
-              hit={hit}
-              jump={jump}
-              outline={doc.outline ? undefined : (items) => outline(items)}
-              restoreY={saved?.id === id ? saved?.offset : 0}
-              rotation={doc.rotation || 0}
-              marks={sel?.doc.id === doc.id ? sel.rects : undefined}
-              key={src + doc.zoom + ":" + (doc.rotation || 0)}
-              src={src}
-              zoom={doc.zoom}
-              crop={crop}
-              select={pick}
-            />
-          ) : null}
+          )}
+          <div className="reader" ref={area}>
+            {shot && (
+              <img
+                src={shot}
+                draggable={false}
+                alt="範囲を選択"
+                style={{ width: "100%", height: "100%", cursor: "crosshair" }}
+                onPointerDown={(e) => {
+                  const el = e.currentTarget,
+                    r = el.getBoundingClientRect(),
+                    x = e.clientX - r.x,
+                    y = e.clientY - r.y;
+                  el.setPointerCapture(e.pointerId);
+                  el.onpointerup = (end) => {
+                    const u = Math.min(r.width, Math.max(0, end.clientX - r.x)),
+                      v = Math.min(r.height, Math.max(0, end.clientY - r.y));
+                    const c = document.createElement("canvas"),
+                      sx = el.naturalWidth / r.width,
+                      sy = el.naturalHeight / r.height;
+                    c.width = Math.abs(x - u) * sx;
+                    c.height = Math.abs(y - v) * sy;
+                    if (c.width < 2 || c.height < 2) return;
+                    c.getContext("2d")!.drawImage(
+                      el,
+                      Math.min(x, u) * sx,
+                      Math.min(y, v) * sy,
+                      c.width,
+                      c.height,
+                      0,
+                      0,
+                      c.width,
+                      c.height,
+                    );
+                    pick({ exact: "", url: doc?.url, image: c.toDataURL() });
+                    setShot("");
+                  };
+                }}
+              />
+            )}
+            {!doc ? (
+              <div className="empty">
+                <button onClick={pdf}>PDFを開く</button>
+                {address}
+              </div>
+            ) : src ? (
+              <HeadlessPdf
+                onPage={(page, total) => setPosition({ page, total })}
+                tools={tools}
+                go={go}
+                hit={hit}
+                jump={jump}
+                outline={doc.outline ? undefined : (items) => outline(items)}
+                restoreY={
+                  offsets.current[id] ?? (saved?.id === id ? saved?.offset : 0)
+                }
+                rotation={doc.rotation || 0}
+                marks={sel?.doc.id === doc.id ? sel.rects : undefined}
+                key={src + doc.zoom + ":" + (doc.rotation || 0)}
+                src={src}
+                zoom={doc.zoom}
+                crop={crop}
+                select={pick}
+              />
+            ) : null}
+          </div>
         </div>
         {panel && (
           <aside>

@@ -13,7 +13,6 @@ await new Promise((r) => embedded.once("listening", r));
 let failed = false;
 const server = createServer(async (_q, res) => {
   if (_q.url === "/retry" && !failed) {
-
     res.destroy();
     return;
   }
@@ -100,6 +99,42 @@ try {
     await page.getByLabel("次の位置").click();
     await at(2);
     console.log("PDF navigation PASS");
+    const action = (label) => page.getByText(label, { exact: true }).click();
+    await action("分割");
+    const views = () => page.locator(".panes [data-viewport]");
+    await views().nth(1).waitFor();
+    await action("上下");
+    await action("入替");
+    await action("分割固定");
+    await page.waitForTimeout(500);
+    await views().evaluateAll((nodes) =>
+      nodes.forEach((v, i) => (v.scrollTop = i ? 900 : 200)),
+    );
+    await page.waitForTimeout(500);
+    const offsets = () =>
+      views().evaluateAll((ns) => ns.map((n) => n.scrollTop));
+    assert.deepEqual(await offsets(), [200, 900]);
+    await page.screenshot({ path: "docs/evidence/split.png" });
+    await app.close();
+    app = await launch(profile);
+    page = await app.firstWindow();
+    page.setDefaultTimeout(6500);
+    await views().nth(1).waitFor();
+    await page.waitForTimeout(1000);
+    assert.deepEqual(await offsets(), [200, 900]);
+    assert.equal(
+      await page
+        .locator(".panes")
+        .evaluate((el) => getComputedStyle(el).flexDirection),
+      "column-reverse",
+    );
+    await action("分割解除");
+    await views().nth(1).waitFor({ state: "detached" });
+    await views()
+      .first()
+      .evaluate((node) => (node.scrollTop = 0));
+    await at(1);
+    console.log("split PASS");
     await page.getByText("＋", { exact: true }).click();
   }
   await screens(app, page, "initial");
@@ -1197,20 +1232,34 @@ try {
       .getByLabel("URL", { exact: true })
       .fill("http://127.0.0.1:" + server.address().port + "/retry");
     await restored.locator("form button").click();
-    await restored.getByText("再試行",{exact:true}).waitFor({timeout:8000})
-    failed=true
+    await restored
+      .getByText("再試行", { exact: true })
+      .waitFor({ timeout: 8000 });
+    failed = true;
     await restored
       .getByText("再試行", { exact: true })
       .click({ timeout: 8000 });
     await restored.waitForTimeout(700);
-    await app.evaluate(({webContents})=>{
-      const w=webContents.getAllWebContents().find(w=>w.getURL().endsWith("/retry"))
-      w.on("found-in-page",(_,result)=>{if(result.finalUpdate)w.matchCount=result.matches})
-    })
-    await restored.getByPlaceholder("検索",{exact:true}).fill("Read paper")
-    await restored.getByPlaceholder("検索",{exact:true}).press("Enter")
-    await restored.waitForTimeout(500)
-    assert.equal(await app.evaluate(({webContents})=>webContents.getAllWebContents().find(w=>w.getURL().endsWith("/retry")).matchCount),1)
+    await app.evaluate(({ webContents }) => {
+      const w = webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().endsWith("/retry"));
+      w.on("found-in-page", (_, result) => {
+        if (result.finalUpdate) w.matchCount = result.matches;
+      });
+    });
+    await restored.getByPlaceholder("検索", { exact: true }).fill("Read paper");
+    await restored.getByPlaceholder("検索", { exact: true }).press("Enter");
+    await restored.waitForTimeout(500);
+    assert.equal(
+      await app.evaluate(
+        ({ webContents }) =>
+          webContents
+            .getAllWebContents()
+            .find((w) => w.getURL().endsWith("/retry")).matchCount,
+      ),
+      1,
+    );
     await app.evaluate(async ({ webContents }) => {
       const wc = webContents
         .getAllWebContents()
