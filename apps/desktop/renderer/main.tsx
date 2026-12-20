@@ -77,7 +77,9 @@ const actions = {
   図解: "図解して",
   質問: "",
 };
+type CustomAction = { name: string; highlight: boolean; version: number };
 type Preferences = {
+  custom?: CustomAction[];
   language: string;
   prompts: Record<string, string>;
   hidden: string[];
@@ -724,6 +726,72 @@ function App() {
       document.querySelector<HTMLInputElement>('[aria-label="URL"]')?.select(),
     );
   };
+  const [spec, describe] = useState("");
+  const registered = (settings: Preferences) => ({
+    ...actions,
+    ...Object.fromEntries(
+      (settings.custom || []).map((x) => [x.name, settings.prompts[x.name]]),
+    ),
+  });
+  function invokeAction(name: string, value: string) {
+    P(true);
+    if (sel && options.custom?.find((x) => x.name === name)?.highlight)
+      void reveal(sel);
+    const instruction = options.prompts[name] ?? value;
+    const language = options.language.trim();
+    F(
+      instruction.includes("{言語}")
+        ? instruction.replaceAll("{言語}", () => language || "日本語")
+        : [instruction, language && "回答言語は" + language]
+            .filter(Boolean)
+            .join("\n"),
+    );
+    if (sel)
+      R(
+        name === "比較"
+          ? [...refs.filter((a) => a.id !== sel.id), sel]
+          : [
+              ...refs.filter((a) => kept.includes(a.id) && a.id !== sel.id),
+              sel,
+            ],
+      );
+  }
+  async function propose() {
+    if (!draft || !spec || busy) return;
+    Q(true);
+    try {
+      const answer = await api.ask(
+        "Return only a JSON object with keys name (Japanese command label), instruction (Japanese reading prompt), highlight (boolean). No tools. Preserve requested label exactly. Request: " +
+          spec,
+        [],
+      );
+      const item = JSON.parse(answer.replace(/^```(?:json)?\s*|\s*```$/g, ""));
+      if (
+        typeof item.name !== "string" ||
+        !item.name.trim() ||
+        item.name.length > 30 ||
+        item.name in registered(draft) ||
+        typeof item.instruction !== "string" ||
+        item.instruction.length > 2000 ||
+        typeof item.highlight !== "boolean"
+      )
+        throw Error();
+      setDraft({
+        ...draft,
+        custom: [
+          ...(draft.custom || []),
+          { name: item.name, highlight: item.highlight, version: 1 },
+        ],
+        prompts: { ...draft.prompts, [item.name]: item.instruction },
+      });
+      describe("");
+      E("");
+    } catch {
+      E("操作案を追加できません。名前の重複や指示を確認してください");
+    } finally {
+      Q(false);
+    }
+  }
   const commands: [string, string, () => void][] = [
     ["PDFを開く", "O", pdf],
     ["URLを入力", "L", focusUrl],
@@ -737,6 +805,13 @@ function App() {
         setDraft(options);
       },
     ],
+    ...Object.entries(registered(options))
+      .filter(([key]) => !options.hidden.includes(key))
+      .map(([name, value]): [string, string, () => void] => [
+        name,
+        "",
+        () => invokeAction(name, value),
+      ]),
     ...docs.map((d): [string, string, () => void] => [
       d.name,
       "",
@@ -1444,36 +1519,13 @@ function App() {
           <aside>
             <section>
               <div>
-                {Object.entries(actions)
+                {Object.entries(registered(options))
                   .filter(([name]) => !options.hidden.includes(name))
                   .map(([name, value]) => (
                     <button
                       key={name}
                       onClick={() => {
-                        const instruction = options.prompts[name] ?? value;
-                        const language = options.language.trim();
-                        F(
-                          instruction.includes("{言語}")
-                            ? instruction.replaceAll(
-                                "{言語}",
-                                () => language || "日本語",
-                              )
-                            : [instruction, language && "回答言語は" + language]
-                                .filter(Boolean)
-                                .join("\n"),
-                        );
-                        if (sel)
-                          R(
-                            name === "比較"
-                              ? [...refs.filter((a) => a.id !== sel.id), sel]
-                              : [
-                                  ...refs.filter(
-                                    (a) =>
-                                      kept.includes(a.id) && a.id !== sel.id,
-                                  ),
-                                  sel,
-                                ],
-                          );
+                        invokeAction(name, value);
                       }}
                     >
                       {name}
@@ -1512,7 +1564,7 @@ function App() {
                       }
                     />
                   </label>
-                  {Object.entries(actions).map(([key, initial]) => (
+                  {Object.entries(registered(draft)).map(([key, initial]) => (
                     <div key={key}>
                       <label>
                         <input
@@ -1530,6 +1582,48 @@ function App() {
                         />
                         {key}を表示
                       </label>
+                      {draft.custom?.some((x) => x.name === key) && (
+                        <>
+                          <label>
+                            <input
+                              style={{ minWidth: 0 }}
+                              type="checkbox"
+                              checked={
+                                draft.custom.find((x) => x.name === key)
+                                  ?.highlight || false
+                              }
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  custom: draft.custom?.map((x) =>
+                                    x.name === key
+                                      ? { ...x, highlight: e.target.checked }
+                                      : x,
+                                  ),
+                                })
+                              }
+                            />
+                            原文を強調
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const prompts = { ...draft.prompts };
+                              delete prompts[key];
+                              setDraft({
+                                ...draft,
+                                prompts,
+                                hidden: draft.hidden.filter((k) => k !== key),
+                                custom: draft.custom?.filter(
+                                  (x) => x.name !== key,
+                                ),
+                              });
+                            }}
+                          >
+                            操作を削除
+                          </button>
+                        </>
+                      )}
                       <input
                         aria-label={key + "の指示"}
                         style={{ width: "100%" }}
@@ -1548,7 +1642,20 @@ function App() {
                     </div>
                   ))}
                   <div>
-                    <button>設定を保存</button>
+                    <input
+                      aria-label="操作の開発指示"
+                      value={spec}
+                      onChange={(e) => describe(e.target.value)}
+                      placeholder="追加したい操作"
+                    />
+                    <button
+                      type="button"
+                      disabled={!spec || busy}
+                      onClick={propose}
+                    >
+                      Codexに操作案を依頼
+                    </button>
+                    <button disabled={busy}>設定を保存</button>
                     <button type="button" onClick={() => setDraft(defaults)}>
                       初期値に戻す
                     </button>

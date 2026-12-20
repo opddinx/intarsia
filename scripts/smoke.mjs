@@ -222,6 +222,36 @@ try {
     await page.screenshot({ path: "docs/evidence/mcp.png" });
     console.log("MCP UI PASS");
   }
+  if (process.argv.includes("--action")) {
+    const config = page.getByLabel("読解操作の設定");
+    await config.click();
+    await page
+      .getByLabel("操作の開発指示")
+      .fill(
+        "「仮定確認」という名前で、原文を強調し選択式の仮定を確認する。highlight=true",
+      );
+    await page.getByText("Codexに操作案を依頼").click();
+    const field = page.getByLabel("仮定確認の指示");
+    await field.waitFor({ timeout: 90000 });
+    assert.ok(await page.getByLabel("原文を強調").isChecked());
+    await field.fill("この式の仮定は？");
+    await page.getByText("設定を保存").click();
+    await page.getByText("仮定確認", { exact: true }).click();
+    assert.equal(
+      await page.getByLabel("指示", { exact: true }).inputValue(),
+      "この式の仮定は？",
+    );
+    await page.keyboard.press("Control+k");
+    await page.getByRole("option", { name: "仮定確認" }).click();
+    await page.screenshot({ path: "docs/evidence/action.png" });
+    await config.click();
+    await page.getByText("操作を削除").click();
+    await page.getByText("設定を保存").click();
+    await page
+      .getByText("仮定確認", { exact: true })
+      .waitFor({ state: "detached" });
+    console.log("custom action PASS");
+  }
   if (process.argv.includes("--probe")) {
     await page.getByText("接続情報").click();
     for (let i = 0; i < 2; i++) {
@@ -801,10 +831,13 @@ try {
         if (!Number.isFinite(v) || Math.abs(v - n) > 0.00001)
           throw Error(id + " " + v + " != " + n);
       }
-      if(i){
-        await check("sx",20)
-        await check("sy",10)
-        await frame.locator("#z").evaluate(el=>{el.value="4";el.dispatchEvent(new Event("input",{bubbles:true}))})
+      if (i) {
+        await check("sx", 20);
+        await check("sy", 10);
+        await frame.locator("#z").evaluate((el) => {
+          el.value = "4";
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        });
       }
       await check("sx", 40);
       await check("sy", 20);
