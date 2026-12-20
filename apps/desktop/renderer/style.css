@@ -412,3 +412,4 @@ nav [role="alert"] {
   font-size: 12px;
 }
 .catalog{height:auto;padding:4px 0}.library input,.library textarea,.library button{max-width:100%}.catalog input{display:block;width:100%}
+.branch:not([hidden]){display:flex;align-items:center}.branch button{padding:2px 4px;flex-shrink:0}.branch input{min-width:40px}

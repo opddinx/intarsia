@@ -148,3 +148,7 @@ Windows node scripts/smoke.mjs --action。実Codexに[仮定確認](evidence/act
 ### 5.1
 
 Windows node scripts/library.mjsでURL、DOI、BibTeX、Zotero CSL JSONを[幾何コレクション](evidence/library.png)へ登録し変換後のDOIとZotero復帰URIを検査。bibtex-parse-jsは導入時に旧テスト依存を含む560パッケージが追加されるため撤回。Citation.js 0.9.0をWeb Workerで使用。Zoteroは項目キーがある場合のリンク保存・コピーまで。
+
+### 5.2
+
+Windows npm run fixtures と node scripts/library.mjs。埋込目次なしの[番号付き章節](evidence/tree.png)で12ptの1.1を章1の子として検出。親を閉じて第2章だけ残ることを確認し、再展開して見出しを編集。Web h1–h6と埋込目次は同じ階層表示。

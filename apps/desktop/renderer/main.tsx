@@ -495,6 +495,7 @@ function App() {
     };
   });
   const jump = useRef<any>(null);
+  const [folded,fold]=useState<string[]>([])
   function outline(items: any[], key = id) {
     D((ds) => ds.map((d) => (d.id === key ? { ...d, outline: items } : d)));
   }
@@ -1216,7 +1217,11 @@ function App() {
               <>
                 <h3>章節</h3>
                 {doc.outline?.map((o, i) => (
-                  <div key={i} style={{ paddingLeft: 8 * (o.level || 0) }}>
+                  <div key={i} className="branch" hidden={folded.some(k=>{
+                    const parent=Number(k.slice(id.length+1))
+                    return k.startsWith(id+":")&&parent<i&&doc.outline!.slice(parent+1,i+1).every(x=>(x.level||0)>(doc.outline![parent]?.level||0))
+                  })} style={{ paddingLeft: 8 * (o.level || 0) }}>
+                    {(doc.outline![i+1]?.level||0)>(o.level||0)&&<button aria-label={"章節の開閉 "+(i+1)} aria-expanded={!folded.includes(id+":"+i)} onClick={()=>{const k=id+":"+i;fold(folded.includes(k)?folded.filter(x=>x!==k):[...folded,k])}}>{folded.includes(id+":"+i)?"▸":"▾"}</button>}
                     <button
                       onClick={() =>
                         doc.url ? api.headings(doc.url, o.page - 1) : go(o.page)
@@ -1226,7 +1231,7 @@ function App() {
                       {o.page}
                     </button>
                     <input
-                      style={{ maxWidth: 115 }}
+                      style={{ minWidth: 46, width: 72 }}
                       aria-label={"章節 " + (i + 1)}
                       value={o.title}
                       onChange={(e) =>

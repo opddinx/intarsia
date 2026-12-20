@@ -292,11 +292,12 @@ export function HeadlessPdf({
                   const { runs } = await engine
                     .getPageTextRuns(d, p)
                     .toPromise();
-                  const title = runs
-                    .find((r) => r.fontSize >= 15 && r.text.trim())
-                    ?.text.trim();
-                  if (title)
-                    items.push({ title, page: p.index + 1, guess: true });
+                  for(const run of runs){
+                   const title=run.text.trim()
+                   const number=title.match(/^(\d{1,2}(?:\.\d{1,2}){0,4})[.)]?\s+\S/)
+                   if(!title||title.length>140||run.fontSize<15&&(!number||run.fontSize<11))continue
+                   items.push({title,page:p.index+1,level:number?number[1].split(".").length-1:0,guess:true})
+                  }
                 }
                 if (alive.current) outline(items);
               });

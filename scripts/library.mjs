@@ -46,6 +46,18 @@ try {
   assert.match(list[2].title, /Projection/);
   assert.equal(list[1].url, "https://doi.org/10.1234/demo");
   await p.screenshot({ path: "docs/evidence/library.png" });
+  await p.getByPlaceholder("資料・メモ検索").fill("")
+  await app.evaluate(({dialog})=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[process.cwd()+"/.local/numbered.pdf"]})})
+  await click("PDFを開く")
+  const child=p.getByLabel("章節 2",{exact:true})
+  await child.waitFor()
+  assert.match(await child.inputValue(),/Perspective/)
+  await click("章節の開閉 1")
+  assert.equal(await child.isVisible(),false)
+  assert.equal(await p.getByLabel("章節 3",{exact:true}).isVisible(),true)
+  await click("章節の開閉 1")
+  await child.fill("1.1 投影")
+  await p.screenshot({path:"docs/evidence/tree.png"})
   console.log("library PASS");
 } finally {
   await app.close();

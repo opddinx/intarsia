@@ -459,12 +459,12 @@ app.whenReady().then(() => {
     if (browser?.webContents.getURL() !== url) return [];
     if (Number.isInteger(index))
       return browser.webContents.executeJavaScript(
-        "document.querySelectorAll('h1,h2,h3,h4')[" +
+        "document.querySelectorAll('h1,h2,h3,h4,h5,h6')[" +
           index +
           "]?.scrollIntoView()",
       );
     return browser.webContents.executeJavaScript(
-      "Array.from(document.querySelectorAll('h1,h2,h3,h4')).slice(0,200).map((el,i)=>({title:el.innerText.slice(0,256),level:Number(el.tagName[1])-1,page:i+1}))",
+      "Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6')).slice(0,200).map((el,i)=>({title:el.innerText.slice(0,256),level:Number(el.tagName[1])-1,page:i+1}))",
     );
   });
   ipcMain.handle("capture", async (e, url) => {
