@@ -1,213 +1,232 @@
+const initialF = Math.min(1200, Math.max(200, Number((window.selectionText || "").match(/(\d+(?:\.\d+)?)\s*[·*×]?\s*x\s*\/\s*z/i)?.[1] || 800)));
+
 document.body.innerHTML = `
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:16px;background:#f7f8fa;color:#203047;font:14px system-ui,sans-serif}
-main{max-width:900px;margin:auto}
-header,.controls,.stats,.views,.actions{display:flex;gap:12px}
-header{align-items:center;justify-content:space-between;margin-bottom:12px}
+body{margin:0;padding:16px;background:#f6f8fb;color:#203047;font:14px system-ui,sans-serif}
+main{max-width:840px;margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 h2{font-size:18px;margin:0}
-.actions{gap:6px}
-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 12px;background:white;border:1px solid #d4dde8;border-radius:8px;color:#203047;font:inherit;font-weight:500;cursor:pointer}
+p{margin:5px 0;color:#64748b;font-size:12px}
+.actions{display:flex;gap:7px}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:7px 12px;border:1px solid #cbd5e1;border-radius:9px;background:white;color:#334155;font:600 13px system-ui,sans-serif;cursor:pointer;transition:background .15s}
 button:hover{background:#edf3f8}
-button:active{transform:translateY(1px)}
-button:focus-visible,input:focus-visible{outline:2px solid #087f83;outline-offset:3px}
-.swatches{display:flex;gap:2px}
-.swatches i{display:block;width:9px;height:9px;border-radius:50%}
-.near{color:var(--near)}
-.far{color:var(--far)}
-.swatches i:first-child{background:var(--near)}
-.swatches i:last-child{background:var(--far)}
-label,section,.stats{background:white;border:1px solid #dfe5ed;border-radius:12px;padding:12px}
-label,section{flex:1;min-width:0}
-output{float:right;font-weight:600;font-variant-numeric:tabular-nums}
-input{accent-color:#087f83}
-input[type=range]{width:100%;margin:12px 0 0}
-.flat{display:flex;align-items:center;gap:8px;margin-top:10px;padding:9px 12px;cursor:pointer}
-.flat input{width:17px;height:17px;margin:0}
-.views{margin:12px 0}
-h3{font-size:14px;margin:0}
-svg{display:block;width:100%;overflow:visible}
-.stats{justify-content:space-around;text-align:center;flex-wrap:wrap}
-.stats>div{flex:1;min-width:100px}
-strong{display:block;font-size:22px;color:#087f83;font-variant-numeric:tabular-nums}
-#rms{color:#b65b18}
-small{display:block;color:#637488;margin-top:8px;line-height:1.6}
-.formula{text-align:center;margin:12px 0;font:16px Georgia,serif}
-.legend{display:flex;gap:4px 12px;flex-wrap:wrap}
-.direct{color:var(--near)}
-.linear{color:#c66a20}
+button:active{background:#dce6ef}
+button:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}
+.swatches{display:flex;gap:3px}
+.swatches i{width:9px;height:9px;border-radius:50%;background:var(--near)}
+.swatches i+i{background:var(--far)}
+.controls,.panel,.stats{background:white;border:1px solid #dce3ed;border-radius:14px}
+.controls{padding:12px 16px;margin:12px 0;display:grid;gap:12px}
+label{display:grid;grid-template-columns:100px 1fr 68px;align-items:center;gap:10px}
+input{width:100%;min-width:0;accent-color:#087f8c}
+input[type=checkbox]{width:17px;height:17px;margin:0}
+.check{display:flex;gap:8px;cursor:pointer;font-size:13px}
+output{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.views,.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.panel{overflow:hidden;padding:12px 8px 5px;min-width:0}
+h3{font-size:14px;margin:0 6px}
+svg{display:block;width:100%;height:auto}
+.stats{margin-top:10px;padding:12px;text-align:center;grid-template-columns:1fr 1fr 1.4fr}
+.stats>div+div{border-left:1px solid #dce3ed}
+.stats span{display:block;font-size:12px;margin-bottom:4px}
+strong{font-size:22px;color:#087f8c;font-variant-numeric:tabular-nums}
+#rms{color:#b45309}
+small{color:#64748b}
+.footer{text-align:center;margin-top:8px}
+.legend{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:16px;font-size:12px;margin:9px 0}
+.legend span{display:flex;align-items:center;gap:5px}
+.mark{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--near)}
+.far{background:var(--far)}
+.ring{background:transparent;border:2px solid #d97706;width:13px;height:13px}
 @media(max-width:480px){
-body{padding:8px}
-header,.views,.controls,.stats{gap:6px}
+body{padding:9px}
 h2{font-size:16px}
-button{padding:6px 9px;font-size:13px}
-section,label,.stats{padding:8px}
+button{padding:6px 9px;font-size:12px}
+.views{gap:6px}
+.panel{padding:9px 2px}
 h3{font-size:12px}
-strong{font-size:17px}
-.stats>div{min-width:85px}
-.formula{font-size:14px}
-.legend{gap:2px 8px}
+label{grid-template-columns:85px 1fr 60px}
+.controls{padding:12px}
+.stats{gap:4px;padding:10px 3px}
+strong{font-size:16px}
+.stats span{font-size:11px}
+.legend{gap:8px;font-size:11px}
 }
 </style>
 <main>
 <header>
 <h2>3D点群と透視投影</h2>
 <div class="actions">
-<button id="palette" type="button" title="点の配色を切り替える"><span class="swatches" aria-hidden="true"><i></i><i></i></span>配色</button>
-<button id="reset" type="button" title="すべての設定を初期値に戻す">Reset</button>
+<button id="palette" type="button" title="点の配色を切り替える">
+<span class="swatches" aria-hidden="true"><i></i><i></i></span>配色
+</button>
+<button id="reset" type="button" title="初期状態に戻す">Reset</button>
 </div>
 </header>
+<p id="covariance"></p>
 <div class="controls">
-<label>奥行き z <output id="zv" for="z"></output><input type="range" id="z" min="1" max="10" step="0.1" value="4"></label>
-<label>焦点距離 f <output id="fv" for="f"></output><input type="range" id="f" min="100" max="1600" step="10" value="800"></label>
+<label for="z">奥行き z<input id="z" type="range" min="1" max="10" step="0.1" value="4"><output id="zv"></output></label>
+<label for="f">焦点距離 f<input id="f" type="range" min="200" max="1200" step="1" value="${initialF}"><output id="fv"></output></label>
+<label class="check" for="flat"><input id="flat" type="checkbox">全点の深度を一定にする</label>
 </div>
-<label class="flat"><input type="checkbox" id="flat">全点の深度を一定にする（Δz = 0）</label>
-<div class="formula">π(x,y,z) = (fx/z, fy/z)　　Σ′ = JΣJᵀ</div>
 <div class="views">
-<section>
-<h3>3D点群（8点）</h3>
-<svg id="cloud" viewBox="0 0 320 280" role="img" aria-label="3D点群と座標軸"></svg>
-<small><span class="legend" id="depthLegend"></span>平均 (0, 0, z)<br>共分散 diag(0.04, 0.01, <span id="variance"></span>)</small>
-</section>
-<section>
-<h3>投影楕円（1σ）</h3>
-<svg id="projection" viewBox="0 0 320 280" role="img" aria-label="直接投影と一次近似の比較"></svg>
-<small><span class="legend"><span class="direct"><span class="near">●</span><span class="far" id="farDot">●</span> 直接投影</span><span class="linear">＋ 一次近似</span></span>楕円は平均点での線形近似</small>
-</section>
+<div class="panel"><h3>3D点群 · 8点</h3><svg id="cloud" viewBox="0 0 340 290" role="img" aria-label="3D点群とカメラからの奥行き"></svg></div>
+<div class="panel"><h3>投影楕円 · 1σ</h3><svg id="projection" viewBox="0 0 340 290" role="img" aria-label="直接投影と一次近似の比較"></svg></div>
+</div>
+<div class="legend">
+<span><i class="mark"></i><span id="nearLabel">直接投影（手前）</span></span>
+<span id="farLegend"><i class="mark far"></i>直接投影（奥）</span>
+<span><i class="mark ring"></i>一次近似</span>
 </div>
 <div class="stats">
-<div>σX (px)<strong id="sx"></strong><small>0.2 f / z</small></div>
-<div>σY (px)<strong id="sy"></strong><small>0.1 f / z</small></div>
-<div>RMS誤差 (px)<strong id="rms"></strong><small>8点の投影位置のずれ</small></div>
+<div><span>σX</span><strong id="sx"></strong> <small>px</small></div>
+<div><span>σY</span><strong id="sy"></strong> <small>px</small></div>
+<div><span>投影誤差 RMS</span><strong id="rms"></strong> <small>px</small></div>
 </div>
-<div class="formula">RMS = √( Σᵢ ‖π(pᵢ) − π₁(pᵢ)‖² / 8 )</div>
+<p class="footer">(X, Y) = (fx/z, fy/z)　　Σ′ = JΣJᵀ</p>
+<p class="footer">σX = 0.2f/z　　σY = 0.1f/z</p>
+<p class="footer">RMS = √(Σ(ΔX² + ΔY²) / 8)</p>
 </main>`;
 
 const $ = id => document.getElementById(id);
 const palettes = [
-  ["#087f83","#426dcc"],
-  ["#9333b5","#db4165"],
-  ["#0369a1","#c2410c"],
-  ["#15803d","#7046c6"],
-  ["#26364c","#8998aa"]
+  ["#078b91","#6474ce","青緑・青紫"],
+  ["#e11d48","#2563eb","赤・青"],
+  ["#16a34a","#9333ea","緑・紫"],
+  ["#0072b2","#cc79a7","青・ピンク"],
+  ["#172033","#94a3b8","濃灰・薄灰"]
 ];
 let paletteIndex = 0;
 
-const line = (x,y,u,v,c="#dce4ec",w=1,d="") =>
-  `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}"/>`;
-const dot = (x,y,r,c) =>
-  `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="white" stroke-width="1.2"/>`;
-const text = (x,y,s,c="#64748b",a="middle") =>
-  `<text x="${x}" y="${y}" fill="${c}" font-size="12" text-anchor="${a}">${s}</text>`;
+const line = (a,b,color="#cbd5e1",width=1,dash="") =>
+  `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${color}" stroke-width="${width}" stroke-dasharray="${dash}"/>`;
+const dot = (a,color,r=4) =>
+  `<circle cx="${a[0]}" cy="${a[1]}" r="${r}" fill="${color}" stroke="white" stroke-width="1.2"/>`;
+const label = (x,y,t,color="#64748b",anchor="middle") =>
+  `<text x="${x}" y="${y}" fill="${color}" font-size="12" text-anchor="${anchor}">${t}</text>`;
+
+const offsets = [];
+for(const x of [-1,1])
+  for(const y of [-1,1])
+    for(const z of [-1,1])
+      offsets.push([.2*x,.1*y,.1*z]);
 
 function draw(){
-  const z=+$("z").value,f=+$("f").value,flat=$("flat").checked;
-  const dz=flat?0:.1;
-  const [near,far]=palettes[paletteIndex];
-  const teal="#087f83",blue="#426dcc",orange="#df8436";
-
+  const z = +$("z").value, f = +$("f").value;
+  const flat = $("flat").checked;
+  const [near,far,paletteName] = palettes[paletteIndex];
   document.body.style.setProperty("--near",near);
   document.body.style.setProperty("--far",far);
-  $("palette").title=`点の配色を切り替える（${paletteIndex+1}/${palettes.length}）`;
-  $("depthLegend").innerHTML=flat
-    ?'<span class="near">● 同一深度</span>'
-    :'<span class="near">● 手前</span><span class="far">● 奥</span>';
-  $("farDot").hidden=flat;
+  $("palette").title = `現在の配色：${paletteName}（クリックで切替）`;
+  $("palette").setAttribute("aria-label",`配色を切り替える。現在は${paletteName}`);
 
-  $("zv").textContent=z.toFixed(1);
-  $("fv").textContent=f+" px";
-  $("variance").textContent=flat?"0":"0.01";
+  const sx = .2*f/z, sy = .1*f/z;
+  $("zv").textContent = z.toFixed(1);
+  $("fv").textContent = f+" px";
+  $("sx").textContent = sx.toFixed(2);
+  $("sy").textContent = sy.toFixed(2);
+  $("covariance").textContent =
+    `平均 (0, 0, z)　共分散 diag(0.04, 0.01, ${flat?"0":"0.01"})`;
 
-  const sx=.2*f/z,sy=.1*f/z;
-  $("sx").textContent=sx.toFixed(2);
-  $("sy").textContent=sy.toFixed(2);
-
-  const pts=[];
-  for(const i of [-1,1])for(const j of [-1,1])for(const k of [-1,1])
-    pts.push([i*.2,j*.1,z+k*dz]);
-
-  const projected=pts.map(([x,y,d])=>{
-    const X=f*x/d,Y=f*y/d;
-    const Lx=f*x/z,Ly=f*y/z;
-    return {X,Y,Lx,Ly,d,error2:(X-Lx)**2+(Y-Ly)**2};
+  const points = offsets.map(([x,y,d])=>[x,y,flat?z:z+d]);
+  const projected = points.map(([x,y,d])=>{
+    const X = f*x/d, Y = f*y/d;
+    const linearX = f*x/z, linearY = f*y/z;
+    return {X,Y,linearX,linearY,d};
   });
+  const squaredError = projected.reduce((sum,{X,Y,linearX,linearY})=>
+    sum+(X-linearX)**2+(Y-linearY)**2,0);
+  $("rms").textContent = Math.sqrt(squaredError/points.length).toFixed(6);
 
-  const rms=Math.sqrt(projected.reduce((sum,p)=>sum+p.error2,0)/pts.length);
-  $("rms").textContent=rms.toFixed(6);
-
-  const project3=([x,y,d])=>[160+440*x+240*(d-z),139-440*y+105*x-175*(d-z)];
-  let a="";
-  for(const [p,q,name,c] of [
-    [[-.29,0,z],[.29,0,z],"x",blue],
-    [[0,-.23,z],[0,.23,z],"y",teal],
-    [[0,0,z-.4],[0,0,z+.4],"z",orange]
-  ]){
-    const A=project3(p),B=project3(q);
-    a+=line(...A,...B,c,1.3)+text(B[0]+7,B[1]-6,name,c);
+  const project3D = ([x,y,d])=>[
+    170+325*x+225*(d-z),
+    122-325*y+125*(d-z)-60*x
+  ];
+  let a = "";
+  const center = project3D([0,0,z]);
+  for(const [v,t] of [[[.36,0,z],"x"],[[0,.25,z],"y"],[[0,0,z+.42],"z"]]){
+    const end = project3D(v);
+    a += line(center,end,"#94a3b8",1.3,"4 3");
+    a += label(end[0]+8,end[1]-5,t);
   }
-
-  pts.forEach((p,i)=>{
-    for(const bit of [1,2,4]){
-      const j=i^bit;
-      if(j>i)a+=line(...project3(p),...project3(pts[j]),"#91a5bc",1.4,bit===1?"4 3":"");
-    }
-  });
-
-  for(const p of pts){
-    a+=`<g><title>(${p.map(v=>v.toFixed(1)).join(", ")})</title>${dot(...project3(p),5,p[2]>z?far:near)}</g>`;
+  const screen = points.map(project3D);
+  for(let i=0;i<8;i++)
+    for(const bit of [1,2,4])
+      if(!(i&bit)) a += line(screen[i],screen[i|bit],"#a7b7ca",1.5);
+  for(const i of [1,3,5,7,0,2,4,6])
+    a += dot(screen[i],flat?near:i%2?far:near,5);
+  a += dot(center,"#e58a34",4);
+  a += label(170,209,`中心 (0, 0, ${z.toFixed(1)})`,"#99591a");
+  const depthX = d=>32+276*d/10.5;
+  a += line([32,241],[308,241],"#acbbce",2);
+  for(const d of [0,2,4,6,8,10]){
+    const x = depthX(d);
+    a += line([x,237],[x,245],"#94a3b8");
+    a += label(x,260,d);
   }
-  a+=dot(160,139,4,orange)+text(160,261,`中心 z = ${z.toFixed(1)}${flat?"（各位置に2点）":"（局所拡大）"}`);
-  $("cloud").innerHTML=a;
+  a += `<path d="M17 234h10v14H17z M27 238l6-4v14l-6-4z" fill="#475569"/>`;
+  a += line([32,241],[depthX(z),241],"#078b91",3);
+  a += dot([depthX(z),241],"#078b91",5);
+  a += label(170,282,"カメラからの奥行き z");
+  $("cloud").innerHTML = a;
 
-  const scale=125/Math.max(100,.2*f/(z-dz)*1.08);
-  let b="";
-  const step=[5,10,20,25,50,100,200].find(n=>n*scale>=30)||200;
-
-  for(let i=-Math.floor(130/(step*scale));i<=Math.floor(130/(step*scale));i++){
-    const t=i*step*scale;
-    b+=line(160+t,14,160+t,250);
-    if(Math.abs(t)<=118)b+=line(22,132+t,298,132+t);
-    if(i){
-      b+=text(160+t,149,i*step);
-      if(Math.abs(t)<=118)b+=text(151,136-t,i*step,"#64748b","end");
-    }
+  const cx=170, cy=130;
+  const scale = Math.min(2.6,132/(.2*f/(z-.1)));
+  const grid = [5,10,20,25,50,100,200].find(n=>n*scale>=32) || 200;
+  const step = grid*scale;
+  let b = "";
+  for(let i=-Math.floor(152/step);i<=Math.floor(152/step);i++){
+    const x=cx+i*step;
+    b+=line([x,18],[x,242],"#e8edf4");
+    if(i) b+=label(x,257,i*grid);
   }
+  for(let i=-Math.floor(112/step);i<=Math.floor(112/step);i++){
+    const y=cy+i*step;
+    b+=line([18,y],[322,y],"#e8edf4");
+  }
+  b+=line([12,cy],[328,cy],"#94a3b8",1.3);
+  b+=line([cx,12],[cx,243],"#94a3b8",1.3);
+  b+=label(326,cy-7,"X");
+  b+=label(cx+12,16,"Y");
+  b+=`<ellipse cx="${cx}" cy="${cy}" rx="${sx*scale}" ry="${sy*scale}" fill="#0d9488" fill-opacity=".12" stroke="#078b91" stroke-width="2.3"/>`;
+  b+=line([cx,cy],[cx+sx*scale,cy],"#078b91",2);
+  b+=line([cx,cy],[cx,cy-sy*scale],"#078b91",2);
+  b+=dot([cx,cy],"#e58a34",3.5);
 
-  b+=line(18,132,302,132,"#93a4b8",1.3)+line(160,10,160,254,"#93a4b8",1.3);
-  b+=text(304,125,"X")+text(171,17,"Y");
-  b+=`<ellipse cx="160" cy="132" rx="${sx*scale}" ry="${sy*scale}" fill="#087f831c" stroke="${teal}" stroke-width="2.5"/>`;
-  b+=line(160,132,160+sx*scale,132,teal,2.5)+line(160,132,160,132-sy*scale,teal,2.5);
-
-  for(const {X,Y,Lx,Ly} of projected)
-    b+=line(160+Lx*scale,132-Ly*scale,160+X*scale,132-Y*scale,orange,2);
-
-  for(const {X,Y,d,error2} of projected)
-    b+=`<g><title>深度 ${d.toFixed(1)}　誤差 ${Math.sqrt(error2).toFixed(6)} px</title>${dot(160+X*scale,132-Y*scale,3.7,d>z?far:near)}</g>`;
-
+  for(const {X,Y,linearX,linearY} of projected){
+    b+=line(
+      [cx+scale*linearX,cy-scale*linearY],
+      [cx+scale*X,cy-scale*Y],
+      "#d97706",1.8
+    );
+  }
+  for(const {X,Y,d} of projected){
+    b+=dot([cx+scale*X,cy-scale*Y],d<=z?near:far,3.6);
+  }
   for(let i=0;i<projected.length;i+=2){
-    const {Lx,Ly}=projected[i];
-    const x=160+Lx*scale,y=132-Ly*scale;
-    b+=`<g pointer-events="none">${line(x-5,y,x+5,y,orange,1.8)}${line(x,y-5,x,y+5,orange,1.8)}</g>`;
+    const {linearX,linearY}=projected[i];
+    b+=`<circle cx="${cx+scale*linearX}" cy="${cy-scale*linearY}" r="6" fill="none" stroke="#d97706" stroke-width="1.8"/>`;
   }
-
-  b+=dot(160,132,3.5,orange)+text(160,274,`目盛り ${step} px`);
+  b+=label(170,282,`1目盛り ${grid} px`);
   $("projection").innerHTML=b;
+
+  $("nearLabel").textContent=flat?"直接投影":"直接投影（手前）";
+  $("farLegend").style.display=flat?"none":"flex";
 }
 
-$("z").oninput=$("f").oninput=draw;
-$("flat").onchange=draw;
-
-$("palette").onclick=()=>{
+$("z").addEventListener("input",draw);
+$("f").addEventListener("input",draw);
+$("flat").addEventListener("change",draw);
+$("palette").addEventListener("click",()=>{
   paletteIndex=(paletteIndex+1)%palettes.length;
   draw();
-};
-
-$("reset").onclick=()=>{
-  $("z").value=$("z").defaultValue;
-  $("f").value=$("f").defaultValue;
+});
+$("reset").addEventListener("click",()=>{
+  $("z").value=4;
+  $("f").value=initialF;
   $("flat").checked=false;
   paletteIndex=0;
   draw();
-};
-
+});
 draw();

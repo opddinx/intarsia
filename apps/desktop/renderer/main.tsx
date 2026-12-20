@@ -37,7 +37,7 @@ type Note = {
   deleted?: boolean;
 };
 const initial: Note[] = (await api.read("notes")) || [];
-type Figure = { id: string; versions: string[]; index: number; input: string };
+type Figure = { ref?:Anchor; id: string; versions: string[]; index: number; input: string };
 const stored: Figure[] = (await api.read("widgets")) || [];
 type Edge = { a: Anchor; b: Anchor; label: string; confirmed: boolean };
 const links: Edge[] = (await api.read("edges")) || [];
@@ -125,6 +125,7 @@ function App() {
       Q(false);
     }
   }
+  const [previewRef,setPreviewRef]=useState<Anchor>();
   const [previewInput, setPreviewInput] = useState("");
   const [figs, W] = useState(stored),
     [fid, G] = useState(stored[0]?.id),
@@ -132,10 +133,10 @@ function App() {
     [valid, V] = useState(false);
   const fig = figs.find((x) => x.id === fid),
     code = fig?.versions[fig.index] || "";
-  async function stage(js: string, input = fig?.input || sel?.exact || "") {
+  async function stage(js: string, input = fig?.input ?? sel?.exact ?? "", ref:Anchor|undefined=fig?.ref??sel) {
     V(false);
     try {
-      await api.preview(js, input);
+      await api.preview(js,input,[],ref?.image);setPreviewRef(ref);E("");
       setPreviewInput(input);
       V(true);
     } catch {
@@ -152,7 +153,8 @@ function App() {
   }
   async function pinFigure() {
     if (!active || !fig) return;
-    const controls = await api.controls();
+    const controls = await api.controls(code,fig.input,fig.ref?.image);
+    if(!controls){E("固定する図の保存済みの版を開いてください");return}
     save({
       ...active,
       pinned: true,
@@ -167,7 +169,7 @@ function App() {
       P(true);
       G(w.id);
       api
-        .preview(w.versions[n.figure.index], w.input, n.figure.controls)
+        .preview(w.versions[n.figure.index], w.input, n.figure.controls,w.ref?.image)
         .catch(() => E("固定図を停止中"));
     }
   }, []);
@@ -176,21 +178,22 @@ function App() {
     V(false);
     E("");
     try {
+      const input=fig?.ref??sel;
       const js = (
         await api.ask(
           "Return ONLY plain JavaScript for a compact interactive browser GUI using document.body, SVG and sliders. No imports, tools, files, network or markdown. window.selectionText contains the selected excerpt. " +
             prompt +
             "\nExcerpt: " +
-            (sel?.exact || "") +
+            (input?.exact || "") +
             "\nPrevious JS: " +
             code,
-          sel?.image ? [sel.image.split(",")[1]] : [],
+          input?.image ? [input.image.split(",")[1]] : [],
         )
       )
         .replace(/^```[^\n]*\n/, "")
         .replace(/```\s*$/, "");
       C(js);
-      await stage(js);
+      await stage(js,input?.exact??"",input);
     } catch {
       E("生成失敗。再送してください");
     } finally {
@@ -217,6 +220,7 @@ function App() {
   );
   const currentInit = useRef(false);
   const [from, setFrom] = useState<Anchor>();
+  const [position,setPosition]=useState({page:1,total:0})
   const jump = useRef<any>(null);
   function outline(items: any[], key = id) {
     D((ds) => ds.map((d) => (d.id === key ? { ...d, outline: items } : d)));
@@ -224,6 +228,11 @@ function App() {
   const area = useRef<HTMLDivElement>(null),
     current = useRef("");
   const doc = docs.find((d) => d.id === id);
+  useEffect(()=>{
+    if(!position.total||doc?.url||!doc||!active||active.pinned||!active.refs.some(r=>r.doc.id===id&&r.page)||active.refs.some(r=>r.doc.id===id&&r.page===position.page))return
+    const next=notes.find(n=>!n.pinned&&!n.deleted&&n.refs.some(r=>r.doc.id===id&&r.page===position.page))
+    if(next)B(next.id)
+  },[position.page,id])
   function pick(s: any) {
     if (current.current !== doc?.id) return;
     E("");
@@ -236,6 +245,7 @@ function App() {
   async function open(d?: Doc) {
     setCrop(false);
     setSplit("");
+    setPosition({page:1,total:0});
     setShot("");
     current.current = d?.id || "";
     I(current.current);
@@ -458,6 +468,8 @@ function App() {
           </>
         ) : doc ? (
           <>
+            <input type="number" aria-label="ページ" key={id+":"+position.page} style={{minWidth:54,maxWidth:68}} min={1} max={position.total||undefined} defaultValue={position.page} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&e.currentTarget.checkValidity()&&e.currentTarget.value)jump.current?.(Number(e.currentTarget.value))}}/>
+            {position.total>0&&<span>/ {position.total}</span>}
             <button aria-pressed={crop} onClick={() => setCrop(!crop)}>
               矩形
             </button>
@@ -781,6 +793,7 @@ function App() {
             </div>
           ) : src ? (
             <HeadlessPdf
+              onPage={(page,total)=>setPosition({page,total})}
               jump={jump}
               outline={doc.outline ? undefined : (items) => outline(items)}
               restoreY={saved?.id === id ? saved?.offset : 0}
@@ -902,7 +915,7 @@ function App() {
                   />
                   <small>{status}</small>
                   <button
-                    onClick={() => save({ ...active, pinned: !active.pinned })}
+                    onClick={() => save({ ...active, pinned: !active.pinned,figure:undefined })}
                   >
                     {active.pinned ? "固定解除" : "固定"}
                   </button>
@@ -989,7 +1002,7 @@ function App() {
                         G(x.id);
                         C("");
                         V(false);
-                        stage(x.versions[x.index], x.input);
+                        stage(x.versions[x.index], x.input,x.ref);
                       }}
                     >
                       図 {i + 1}
@@ -1005,8 +1018,9 @@ function App() {
                     新規
                   </button>
                   <p>
-                    送信対象　指示、選択中の抜粋{code ? "、現行ソース" : ""}
+                    送信対象　指示、{fig ? "図の出典と現行ソース" : "選択中の抜粋"}
                   </p>
+                  {fig?.ref&&<button onClick={()=>reveal(fig.ref!)}>出典へ · {fig.ref.doc.name}</button>}
                   <button disabled={busy || !prompt} onClick={generate}>
                     {fig ? "この図を変更" : "図を生成"}
                   </button>
@@ -1028,7 +1042,7 @@ function App() {
                     onClick={() =>
                       persist({
                         id: fid || crypto.randomUUID(),
-                        input: previewInput,
+                        input: previewInput, ref:previewRef,
                         versions: [...(fig?.versions || []), source],
                         index: fig?.versions.length || 0,
                       })
@@ -1052,7 +1066,7 @@ function App() {
                           persist({
                             ...structuredClone(fig),
                             id: crypto.randomUUID(),
-                            input: sel.exact,
+                            input: sel.exact,ref:structuredClone(sel),
                           })
                         }
                       >

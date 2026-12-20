@@ -8,13 +8,14 @@ import {
 import { writeFile, mkdir, readFile } from "node:fs/promises";
 await mkdir("tests/fixtures", { recursive: true });
 const pdf = await PDFDocument.create();
+pdf.setCreationDate(new Date("2026-01-01Z"));pdf.setModificationDate(new Date("2026-01-01Z"));
 const font = await pdf.embedFont(StandardFonts.Helvetica);
 for (let p = 0; p < 3; p++) {
   const page = pdf.addPage([612, 792]);
-  page.drawText("Projection (fx/z, fy/z)    Covariance J S J^T", {
+  page.drawText("Projection (fx/z, fy/z)    Covariance J S J^T   (1)", {
     x: 40,
     y: 724,
-    size: 12,
+    size: 11,
     font,
   });
   if (p === 2) page.setRotation(degrees(90));
@@ -33,10 +34,14 @@ for (let p = 0; p < 3; p++) {
         { x: 40 + col * 285, y: 700 - line * 22, size: 11, font },
       );
 }
+const first=pdf.getPage(0)
+first.drawEllipse({x:95,y:95,xScale:42,yScale:21})
+first.drawText("Fig. 1 - next page",{x:42,y:47,size:11,font})
+first.node.set(PDFName.of("Annots"),pdf.context.obj([pdf.context.register(pdf.context.obj({Type:"Annot",Subtype:"Link",Rect:[40,40,145,64],Dest:[pdf.getPage(1).ref,"Fit"]}))]))
 await writeFile("tests/fixtures/projection.pdf", await pdf.save());
 await writeFile(
   "tests/fixtures/article.html",
-  '<!doctype html><html><meta charset="utf-8"><title>Projection notes</title><style>body{max-width:760px;margin:48px auto;font:18px/1.8 Georgia}h1{font-size:30px}</style><h1>Projection notes</h1><h2>Perspective</h2><p>J J. A point projects as (fx/z, fy/z).</p><h2>Approximation</h2><p>J J. A point projects as (fx/z, fy/z).</p><p>The approximation is local.</p></html>',
+  '<!doctype html><html><meta charset="utf-8"><title>Projection notes</title><style>body{max-width:760px;margin:48px auto;font:18px/1.8 Georgia}h1{font-size:30px}</style><h1>Projection notes</h1><h2>Perspective</h2><p>J J. A point projects as (fx/z, fy/z).</p><h2>Approximation</h2><p>J J. A point projects as (fx/z, fy/z).</p><p>The approximation is local.</p><code>(600x/z, 600y/z)</code></html>',
 );
 await mkdir(".local", { recursive: true });
 const raster = await PDFDocument.create();

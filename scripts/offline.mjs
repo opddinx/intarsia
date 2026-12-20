@@ -24,7 +24,7 @@ try {
   await p.getByText("検証用メモ", { exact: true }).first().click();
   const read = (id) => p.evaluate((id) => window.host.read(id), id);
   const [clone, original] = await read("widgets");
-  assert.equal(clone.input, "(fx/z, fy/z)");
+  assert.equal(clone.input, "(600x/z, 600y/z)");
   assert.notEqual(clone.id, original.id);
   assert.notEqual(clone.input, original.input);
   assert.equal(original.index, 0);
@@ -43,7 +43,9 @@ try {
     el.value = "8";
     el.dispatchEvent(new Event("input"));
   });
-  assert.equal(Number(await f.locator("#sx").textContent()), 20);
+  assert.equal(Number(await f.locator("#sx").textContent()), 15);
+  assert.ok(clone.ref.doc.url)
+  assert.ok(original.ref.image.startsWith('data:image/png'))
   const old = await show("図 2");
   assert.equal(Number(await old.locator("#sx").textContent()), 40);
   console.log("T07 offline PASS");
@@ -77,7 +79,7 @@ try {
   const notes = await host.evaluate(() => window.host.read("notes"));
   assert.ok(
     notes[0].refs.some((a) => a.image) &&
-      notes[0].refs.some((a) => a.doc.url && a.exact),
+      notes[0].refs.some((a) => a.doc.url && a.exact==='A point projects as (fx/z, fy/z).'),
   );
   for (let n = 0; n < 50 && app.windows().length < 2; n++)
     await host.waitForTimeout(100);
@@ -85,6 +87,10 @@ try {
   const live = figure.frameLocator("iframe");
   await live.locator("#sx").waitFor({ timeout: 5000 });
   assert.equal(Number(await live.locator("#sx").textContent()), 20);
+  assert.equal(await live.locator('body').evaluate(()=>window.selectionImage),original.ref.image)
+  assert.equal(notes[0].figure.id,original.id)
+  assert.equal(notes[0].figure.index,original.index)
+  await host.getByText('A point projects as (fx/z, fy/z).',{exact:true}).first().waitFor()
   await host.waitForFunction(
     (y) =>
       Math.abs(document.querySelector("[data-viewport]")?.scrollTop - y) < 2,

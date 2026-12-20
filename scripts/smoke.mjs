@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { screens } from "./screens.mjs";
 import { resolve } from "node:path";
 import { _electron as electron } from "@playwright/test";
@@ -110,7 +111,7 @@ try {
   }
   await screens(app, page, "missing");
   await mutate(
-    "getSelection().selectAllChildren(document.querySelector('h1'));dispatchEvent(new MouseEvent('mouseup'))",
+    "document.body.innerHTML='<h1>Projection notes</h1><p>A point projects as (fx/z, fy/z).</p>';getSelection().selectAllChildren(document.querySelector('p'));dispatchEvent(new MouseEvent('mouseup'))",
   );
   await page.getByText("ここに再接続").click();
   await page.getByText("元の引用　J").waitFor();
@@ -152,7 +153,9 @@ try {
   }
   const base = await measure(page);
   console.log("J", base);
-  if (base[0] < 50 || base[2] > 59) throw Error("wrong J position");
+  const expectedGlyph=[52,126,57,138]
+  assert.ok(base.every((v,i)=>Math.abs(expectedGlyph[i]-v)<=2),"second J")
+  assert.ok((await page.evaluate(()=>window.host.read("layout"))).selection.page===1)
   for (const z of [0.5, 2, 1]) {
     await page.getByText(z * 100 + "%", { exact: true }).click();
     await page.waitForFunction(
@@ -347,6 +350,18 @@ try {
   await page.mouse.move(rect.x + 290, rect.y + 73, { steps: 10 });
   await page.mouse.up();
   await page.locator("blockquote img").waitFor();
+  const verifyCrop=async()=>{
+    const png=await page.locator("blockquote img").getAttribute("src")
+    const expected=await img.evaluate(el=>{
+      const c=document.createElement("canvas"),sx=el.naturalWidth/612,sy=el.naturalHeight/792
+      const x=Math.ceil(37*sx),y=Math.ceil(53*sy)
+      c.width=Math.floor(290*sx)-x;c.height=Math.floor(73*sy)-y
+      c.getContext("2d").drawImage(el,-x,-y)
+      return c.toDataURL()
+    })
+    assert.ok(png===expected,"selected pixels must match formula only")
+  }
+  await verifyCrop()
   await page.screenshot({ path: ".local/crop.png" });
   if (process.argv.includes("--figure")) {
     await page.locator("summary").click();
@@ -363,8 +378,9 @@ try {
         .waitFor({ timeout: 8000 });
       return w;
     };
+    const sources=[];let last;
     for (const [i, p] of [
-      "この式を図にして。奥行きと焦点距離を動かして、3Dの点群と投影楕円を並べたい。平均(0,0,z)、共分散diag(0.04,0.01,0.01)。固定点は各軸±1の全8組に(.2,.1,.1)を成分ごとに掛け平均に加える。range id=z 1..10 初期4、id=f 初期800。σX,σYをid=sx,syの要素のtextContentに数値のみで出す。日本語。簡潔に。",
+      "この式を図にして。奥行きと焦点距離を動かして、3Dの点群と投影楕円を並べたい。平均(0,0,z)、共分散diag(0.04,0.01,0.01)。固定点は各軸±1の全8組に(.2,.1,.1)を成分ごとに掛け平均に加える。range id=z 1..10 初期4、id=f 200..1200 初期800、ただしwindow.selectionTextが数値焦点距離を持つ式 (600x/z, 600y/z) 等なら先頭係数を読み初期fに使う。両スライダーのinputで描画更新。固定8点。SVGを使用。σX,σYをid=sx,syの要素のtextContentに数値のみで出す。日本語。簡潔に。",
       "直接投影した点と一次近似のずれをRMSで表示して。id=rms のtextContentに小数6桁の数値のみ。id=flat のcheckboxをオンにすると全点深度一定。既存idと機能維持。",
       "点の色を切替えるボタン「配色」を追加し、Reset ボタンも追加。既存idとRMSを維持。",
     ].entries()) {
@@ -372,17 +388,22 @@ try {
       const w = await show(i ? "この図を変更" : "図を生成");
       const frame = w.frameLocator("iframe");
       const js = await page.locator("[aria-label=ソース]").inputValue();
+      assert.ok(!sources.includes(js));sources.push(js);last=w
+      assert.ok(await frame.locator("body").evaluate(()=>window.selectionImage?.startsWith("data:image/png")))
       await writeFile("docs/evidence/t07-" + i + ".js.txt", js);
       await w.screenshot({ path: "docs/evidence/t07-" + i + ".png" });
       async function check(id, n) {
         const v = Number(
           await frame.locator("#" + id).textContent({ timeout: 5000 }),
         );
+        assert.ok((await frame.locator('#'+id).textContent()).trim().length)
         if (!Number.isFinite(v) || Math.abs(v - n) > 0.00001)
           throw Error(id + " " + v + " != " + n);
       }
       await check("sx", 40);
       await check("sy", 20);
+      const change=async(id,val)=>frame.locator("#"+id).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event("input",{bubbles:true}))},String(val))
+      await change("f",600);await check("sx",30);await check("sy",15);await change("f",800)
       if (i) {
         const expected = Math.sqrt(
           [3.9, 4.1].reduce(
@@ -402,7 +423,9 @@ try {
       await check("sx", 20);
       await check("sy", 10);
       if (i === 2) {
+        const before=await frame.locator("svg").first().screenshot()
         await frame.getByText("配色", { exact: true }).click();
+        assert.ok(!before.equals(await frame.locator("svg").first().screenshot()))
         await frame.getByText("Reset", { exact: true }).click();
         await check("sx", 40);
       }
@@ -410,15 +433,78 @@ try {
       await button("適用").click();
       await button("版 " + (i + 1)).waitFor();
     }
-    await show("版 1");
+    const prior=await page.evaluate(()=>window.host.read("widgets"))
     await page.locator("[aria-label=ソース]").fill("let = ;");
     await button("仮表示").click();
     await page.getByText(/図を開けません/).waitFor();
-    await show("戻す");
+    assert.ok(!last.isClosed())
+    assert.equal(Number(await last.frameLocator('iframe').locator('#sx').textContent()),40)
+    assert.deepEqual(await page.evaluate(()=>window.host.read("widgets")),prior)
+    const original=await show("版 1")
+    assert.equal(await original.frameLocator("iframe").locator("#rms").count(),0)
+    assert.equal(await page.locator("[aria-label=ソース]").inputValue(),sources[0])
     console.log("live generation change rollback invalid source PASS");
+  }
+  if(!process.argv.includes("--figure")){
+    await page.getByText('回転',{exact:true}).click()
+    await img.waitFor()
+    const rotated=await img.boundingBox()
+    await page.mouse.move(rotated.x+719,rotated.y+37)
+    await page.mouse.down()
+    await page.mouse.move(rotated.x+739,rotated.y+290,{steps:5})
+    const oldId=(await page.evaluate(()=>window.host.read("layout"))).selection.id
+    await page.mouse.up()
+    await page.waitForTimeout(180)
+    assert.notEqual((await page.evaluate(()=>window.host.read("layout"))).selection.id,oldId)
+    await verifyCrop()
+    for(let i=0;i<3;i++){await page.getByText('回転',{exact:true}).click();await img.waitFor()}
   }
   await page.getByText("選択を追加").click();
   await page.getByText("保存済み").waitFor();
+  if (process.argv.includes("--figure")) {
+    await page.locator("header").getByText("Projection notes").click();
+    await page.waitForTimeout(1000);
+    await app.evaluate(async ({ webContents }) => {
+      const w = webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().startsWith("http://127.0.0.1:"));
+      await w.executeJavaScript(
+        `(()=>{const t=document.querySelector('code').firstChild,r=new Range();r.setStart(t,t.data.indexOf('('));r.setEnd(t,t.length);getSelection().removeAllRanges();getSelection().addRange(r);dispatchEvent(new MouseEvent('mouseup'))})()`,
+      );
+    });
+    await page
+      .locator("blockquote")
+      .getByText("(600x/z, 600y/z)")
+      .waitFor({ timeout: 5000 });
+    await page.locator("summary").click();
+    await page.getByText("選択に複製").click();
+    await page.getByText("図 2", { exact: true }).waitFor();
+    const event = app.waitForEvent("window", { timeout: 10000 });
+    await page.getByText("図 1", { exact: true }).click();
+    const clone = await event;
+    const frame = clone.frameLocator("iframe");
+    await frame.locator("input[type=range]").first().waitFor();
+    if (
+      (await frame.locator("body").evaluate(() => window.selectionText)) !==
+      "(600x/z, 600y/z)"
+    )
+      throw Error("wrong clone input");
+    assert.equal(Number(await frame.locator('#sx').textContent()),30)
+    const figs=await page.evaluate(()=>window.host.read("widgets"))
+    assert.equal(figs[0].ref.url,figs[0].ref.doc.url)
+    assert.ok(figs[0].ref.url.startsWith("http://127.0.0.1:"))
+    assert.ok(figs[1].ref.image.startsWith("data:image/png"))
+    assert.equal(figs[1].index,0)
+    await clone.screenshot({path:"docs/evidence/t07-web.png"})
+    await page.getByText("図を停止").click()
+    await page.locator('header').getByText("projection.pdf").click()
+    await page.getByText("メモ",{exact:true}).click()
+    await page.getByText("検証用メモ",{exact:true}).first().click()
+    await page.locator("aside").getByText(/projection.pdf p.1/).first().click()
+    await page.locator('blockquote img').waitFor()
+    console.log("Web reuse before restart PASS");
+  }
+
   await page.reload();
   await page.getByText("メモ", { exact: true }).click();
   await page.getByText("検証用メモ", { exact: true }).first().click();
@@ -469,36 +555,6 @@ try {
     throw Error("crop bounds");
   await restored.getByText("資料", { exact: true }).click();
   await restored.getByText("確認済み").waitFor({ timeout: 10000 });
-  if (process.argv.includes("--figure")) {
-    await restored.locator("header").getByText("Projection notes").click();
-    await restored.waitForTimeout(1000);
-    await app.evaluate(async ({ webContents }) => {
-      const w = webContents
-        .getAllWebContents()
-        .find((w) => w.getURL().startsWith("http://127.0.0.1:"));
-      await w.executeJavaScript(
-        `(()=>{const t=document.querySelector('p').firstChild,r=new Range();r.setStart(t,t.data.indexOf('('));r.setEnd(t,t.length-1);getSelection().removeAllRanges();getSelection().addRange(r);dispatchEvent(new MouseEvent('mouseup'))})()`,
-      );
-    });
-    await restored
-      .locator("blockquote")
-      .getByText("(fx/z, fy/z)")
-      .waitFor({ timeout: 5000 });
-    await restored.locator("summary").click();
-    await restored.getByText("選択に複製").click();
-    await restored.getByText("図 2", { exact: true }).waitFor();
-    const event = app.waitForEvent("window", { timeout: 10000 });
-    await restored.getByText("図 1", { exact: true }).click();
-    const clone = await event;
-    const frame = clone.frameLocator("iframe");
-    await frame.locator("input[type=range]").first().waitFor();
-    if (
-      (await frame.locator("body").evaluate(() => window.selectionText)) !==
-      "(fx/z, fy/z)"
-    )
-      throw Error("wrong clone input");
-    console.log("Web reuse PASS");
-  }
   const long = resolve(".local/" + "長い論文題名".repeat(15) + ".pdf");
   await writeFile(long, await readFile(".local/raster.pdf"));
   await app.evaluate(({ dialog }, long) => {

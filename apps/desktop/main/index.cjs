@@ -123,7 +123,7 @@ app.whenReady().then(() => {
         await fs.copyFile(path.join(dir, name), path.join(dest, name));
     return true;
   });
-  let preview;
+  let preview, rendered;
   function destroy() {
     if (preview && !preview.isDestroyed()) preview.destroy();
   }
@@ -131,13 +131,13 @@ app.whenReady().then(() => {
     trusted(e);
     destroy();
   });
-  ipcMain.handle("controls", async (e) => {
+  ipcMain.handle("controls", async (e,source,input,image) => {
     trusted(e);
     const frame =
       preview &&
       !preview.isDestroyed() &&
       preview.webContents.mainFrame.frames[0];
-    if (!frame) return [];
+    if (!frame||rendered?.source!==source||rendered?.input!==input||rendered?.image!==image)return null;
     const values = await frame.executeJavaScript(
       "Array.from(document.querySelectorAll('input[type=range],input[type=checkbox]')).slice(0,64).map(el=>el.type==='range'?Number(el.value):el.checked)",
     );
@@ -147,7 +147,7 @@ app.whenReady().then(() => {
       ? values
       : [];
   });
-  ipcMain.handle("preview", async (e, source, input, controls = []) => {
+  ipcMain.handle("preview", async (e, source, input, controls = [],image) => {
     trusted(e);
     if (process.argv.includes("--safe-mode")) throw Error("拡張停止中");
     const { WidgetHistory, isolatedHtml } = await import(
@@ -184,9 +184,10 @@ app.whenReady().then(() => {
     w.on("unresponsive", () => {
       if (!w.isDestroyed()) w.destroy();
     });
+    rendered={source,input,image};
     const html = isolatedHtml(
       "window.selectionText=" +
-        JSON.stringify(input) +
+        JSON.stringify(input) + ";window.selectionImage="+JSON.stringify(image??null)+
         ";\n" +
         source +
         "\n;queueMicrotask(()=>{const values=" +
