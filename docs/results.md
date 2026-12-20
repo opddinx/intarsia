@@ -1,16 +1,34 @@
 # 2026-12-20 デスクトップ開発版の受け入れ結果
 
-T01〜T12の対象操作を検証。Windowsローカルで実エージェントと外部URLを使用し、[Windows・macOS CI](https://github.com/opddinx/intarsia/actions/runs/50615553008)では型検査、単体試験、ビルド、復旧試験、未署名配布版の統合試験を確認した。試験用の入力は scripts/fixtures.mjs で生成。Node 22.16.0、Electron 45.8.2。判定は下記の操作と入力に限る。[計画](plan.md)の全機能や一般配布の承認を意味しない。
+T01〜T12の対象操作を検証。Windowsローカルで実エージェントと外部URLを使用し、[Windows・macOS CI](https://github.com/opddinx/intarsia/actions/runs/50621208493)では型検査、単体試験、ビルド、復旧試験、未署名配布版の統合試験を確認した。試験用の入力は scripts/fixtures.mjs で生成。Node 22.16.0、Electron 45.8.2。判定は下記の操作と入力に限る。[計画](plan.md)の全機能や一般配布の承認を意味しない。
 
 ## 個別に通った試験
 
 - PASS　別フォルダーでpnpm 12.30.1を使用。既定の配置ではPDF表示時にReactのuseStateが失敗。nodeLinkerをhoistedに変更し、esbuildのビルドを許可。固定したlockfileで型検査、ビルド、入力生成、Electron統合試験を確認。
 
 - PASS　型検査、Viteビルド、node --test tests/quote.test.mjs tests/widget.test.mjs tests/agent.test.mjs の9件。ビルドにはcryptoの外部化とチャンクサイズの警告あり。
-- PASS　Playwright + Electron。実WebContentsViewにDOM Rangeを設定し、PDFはマウスで選択。ファイルダイアログだけ試験パスを返す。未署名Windows版でも混在メモ、リンク、JSON、Markdown、バックアップから再起動してPDF描画と確認状態を検査。
+- PASS　Playwright + Electron。実WebContentsViewにDOM Rangeを設定し、PDFはマウスで選択。ファイル選択には試験パスを使用し、削除確認はテストダブルで応答。未署名Windows版でも混在メモ、リンク、JSON、Markdown、バックアップから再起動してPDF描画と確認状態を検査。
 - PASS　実Codexの翻訳、読解、図の生成と2回の変更。T07の指示には検査用DOM識別子と点群の固定条件を含めた。数値の正解はスクリプト側で照合。旧live0.png、live1.png、depth8.pngは先行試験。今回の証跡はt07-0〜2。
 
 ## 再監査
+
+### 7229927の26項目を再点検した結果
+
+Windowsで実装・試験・画面を照合し、[d3dd2c3](https://github.com/opddinx/intarsia/commit/d3dd2c3)で修正。以下の番号は計画の作業単位。各試験の入力、判定、個別の制限は下の同番号の節を参照。画面は1024×768と1440×900の明暗両テーマで撮影し、生成図は独立窓で確認した。
+
+|項目|照合した実装|実行した試験と判定範囲|
+|---|---|---|
+|0.2、0.3、0.4|HeadlessPdf、WebContentsView、agent/client|pdf-compare、dock、agent.test、scope --live。公式例の1文字通知は再度タイムアウト。Dockviewは比較用、ACPの未認証経路はテストダブル。|
+|1.1、1.2、1.3、1.4|renderer/main、HeadlessPdf、main/index|smoke --commands --pdf-nav --links --public を分けて実行。従来は分割復帰時に副面が0pxになることがあった。両ペインの保存値と再起動後の実位置を照合。最近の資料から再度開き、タブのドラッグとコマンドによる逆移動、端へのドロップ、最大化と復帰も確認。|
+|2.1、2.2、2.3、2.4|main/anchors、main/index、renderer/main|recovery、smoke --notes --excerpt --repair。移行前コピーを新設しv1の破損配置文字列を含む原データとintegrity_checkを照合。マーカー件数、部分引用、誤ったPDFの拒否と移動後の復帰を検査。|
+|3.1、3.2、3.5|agent/client、renderer/main|smoke --probe --reading、history、answers。実接続を分けて実行。再接続、2資料と取消、保存済みの回答・数式と編集履歴を確認。|
+|4.1、4.2、4.3、4.4、4.5|widgets/revisions、client、host、renderer/main|studio、isolation、smoke --figure、offline、smoke --action。並べ替えで深度61が43に戻る事象を再現。種類とIDで値を引き継ぎ、別の値25も保持。所属を変更すると起動ボタンが消え、戻すと再表示。固定図だけ削除不可。実Codexが提案したコマンドを編集し解除。|
+|5.1、5.2、5.3、5.4、5.5|文献取込Worker、HeadlessPdf、renderer/main|library --live、smoke --outline。登録先、章節の折畳み、出典と候補、実提案、比較表、修正後の再起動を検査。自動照合できない参照は手動。|
+|6.1、6.2|main/index、renderer/main、HeadlessPdf|portable、recovery、offline、stress、perf。削除取消では移行前コピーも保持し、確定時は削除。原本と書き出したバックアップを保持。性能は下表。|
+
+試験対象は主面にPDFまたはWeb、副面にPDFを置く構成。タブのドロップ先はホストが扱うタブ列とPDF面。ネイティブWeb面上への直接ドロップ、任意個のパネルを自由にドッキングする操作、全種類の生成UIの状態移行は保証しない。
+
+### 前回までの経緯
 
 010ab62時点の判定を見直した。21de776で切り抜きの画素と再起動前の別入力への複製、37a7404でWebタブと引用位置、3bb3817で送信内容・回答・復元、77ab076でMCPと関係編集後の再起動、cd14ffaで変換中の入力を検査。計画の26項目を反映したc16e89cで再試験した。各項目のコミットは[計画](plan.md)を参照。CIは実Codex、公開サイト、OS固有のIMEを実行しない。Windows日本語IMEはローカルの追加試験で確認した。
 
@@ -54,6 +72,12 @@ node scripts/isolation.mjs
 node scripts/recovery.mjs
 node scripts/portable.mjs
 node scripts/package.mjs --test
+node scripts/dock.mjs
+node scripts/smoke.mjs --pdf-nav --excerpt --repair --notes
+node scripts/smoke.mjs --probe --mcp --action
+node scripts/studio.mjs
+node scripts/library.mjs --live
+node scripts/stress.mjs
 node scripts/perf.mjs
 ```
 
@@ -61,14 +85,14 @@ node scripts/perf.mjs
 
 ## 性能
 
-Windows、Core i9-10920X、100%表示。6.2のビルドで各1回の予熱後に20回ずつ実行。単位はms、各欄は中央値 / p95。初回表示は開くボタンから1ページ目画像のデコードまで。選択はマウス解放からペインの引用表示まで。図は保存済み実生成ソースのローカル再表示。ネットワーク待ちは含まない。
+Windows、Core i9-10920X、100%表示。d3dd2c3のビルドで各1回の予熱後に20回ずつ実行。単位はms、各欄は中央値 / p95。初回表示は開くボタンから1ページ目画像のデコードまで。選択はマウス解放からペインの引用表示まで。図は保存済み実生成ソースのローカル再表示。ネットワーク待ちは含まない。
 
 |PDF|初回表示|選択|ペイン閉鎖|図の再表示|
 |---|---:|---:|---:|---:|
-|3ページ|353.5 / 491|20.5 / 25|33 / 45|646.5 / 707|
-|100ページ|1540 / 1681|91 / 116|145 / 246|611 / 683|
+|3ページ|319 / 444|17.5 / 62|40 / 62|589.5 / 672|
+|100ページ|1167.5 / 1660|91 / 139|123.5 / 264|623 / 681|
 
-100ページの初回中央値は見出し抽出の分割前に1897ms。20回の開閉前・10回・20回のElectron全プロセスのワーキングセット合計は3ページで738376 → 920352 → 995336 KiB、続けて100ページで1021564 → 1079784 → 1074700 KiB。全測定点でプロセス5、ipcMainリスナー7、ホストのIPC購読は5系統各1。メモリは初回水準には戻らず、長期の増加傾向は未確定。全React購読は未計測。一部は別プロファイルの負荷試験と並行した。AppBridge導入前の図再表示の中央値402.5/370.5msに比べ起動負荷が増えた。
+100ページの初回中央値は見出し抽出の分割前に1897ms。20回の開閉前・10回・20回のElectron全プロセスのワーキングセット合計は3ページで752816 → 952284 → 1029628 KiB、続けて100ページで1053456 → 1087248 → 1092372 KiB。全測定点でプロセス5、ipcMainリスナー7、ホストのIPC購読は5系統各1。メモリは初回水準には戻らず、長期の増加傾向は未確定。全React購読は未計測。一部は別プロファイルの負荷試験と並行した。AppBridge導入前の図再表示の中央値402.5/370.5msに比べ起動負荷が増えた。
 
 ## 範囲外と制限
 
@@ -142,7 +166,7 @@ WindowsでMCP Apps SDKのAppBridgeとAppを隔離フレーム間で接続。stud
 
 ### 4.3
 
-Windows studio.mjs。外部import拒否後に手でソースを直し、初期値を42→43へ変更した図を仮表示。操作値61の引継ぎと適用・版1ソースへの復帰を確認。状態はrangeとcheckboxの並び順で対応し、任意のスキーマ変換はしない。
+Windows studio.mjs。外部import拒否後に手でソースを直し、初期値を42→43へ変更した図を仮表示。操作値61の引継ぎと適用・版1ソースへの復帰を確認。新版ではrangeとcheckboxの種類とID（なければname、最後に位置）を版付きで保存。旧配列の復元は型と位置を使用する。
 
 ### 4.4
 
@@ -178,4 +202,4 @@ Windows portable.mjs。実生成済みソースの版・入力・ビルド結果
 
 ### 6.2
 
-Windows perf.mjs の再測定値は性能欄。ビルド済みの直近の図とSDKを再利用し、回答のMarkdown再描画を抑制。stress.mjs で3資料の切替12回174/302ms、連続ドラッグ20回100/113ms、[2万字のメモ](evidence/stress.png)の更新とDB照合20回61.5/80ms（中央値/p95）。購読増加と残存プロセス増加は観測せず。
+Windows perf.mjs の再測定値は性能欄。ビルド済みの直近の図とSDKを再利用し、回答のMarkdown再描画を抑制。stress.mjs で3資料の切替12回181.5/291ms、連続ドラッグ20回101.5/118ms、[2万字のメモ](evidence/stress.png)の更新とDB照合20回55/87ms（中央値/p95）。購読増加と残存プロセス増加は観測せず。

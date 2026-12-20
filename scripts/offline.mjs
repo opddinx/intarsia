@@ -55,6 +55,10 @@ try {
   });
   await p.getByText("図をメモに固定").click();
   await p.getByText("図の固定解除").waitFor();
+  await p.getByText("図を管理", {exact:true}).click();
+  assert.equal(await p.getByText("図を削除", {exact:true}).nth(1).isDisabled(), true);
+  assert.equal(await p.getByText("図を削除", {exact:true}).first().isEnabled(), true);
+  await p.getByText("図を管理", {exact:true}).click();
   await p.locator("[aria-label=メモ]").fill("保存後のメモ");
   await p.getByText("保存済み").waitFor();
   await p.locator("header").getByText("projection.pdf").click();
@@ -95,6 +99,9 @@ try {
   );
   assert.equal(notes[0].figure.id, original.id);
   assert.equal(notes[0].figure.index, original.index);
+  const state = notes[0].figure.controls;
+  assert.equal(state.version, 1);
+  assert.equal(state.values[state.keys.indexOf("range:id:z")], 8);
   await host
     .getByText("A point projects as (fx/z, fy/z).", { exact: true })
     .first()
