@@ -100,3 +100,7 @@ Windows node scripts/smoke.mjs --pdf-nav --outline。同じPDFの左右分割を
 ### 2.1
 
 SQLite v3で従来のrecordsを保持し、書き込みと同一トランザクションでanchorsとassetsに版・ページ別矩形・引用・画像を登録。本文はWeb選択時にローカルでSHA-256にし、本文全体を保存しない。旧Web引用はlegacy版として明示。Windows node scripts/recovery.mjs でv1→v3の既存PDF矩形[2,4,5,9]とWeb引用、強制終了後の復旧を検査。--outlineも成功。
+
+### 2.2
+
+Windows node scripts/smoke.mjs --notes で[同じ位置の2件](evidence/notes.png)を集約。固定、削除で1件、取消後2件、余白クリックで順に表示。矩形操作面にクリックを奪われたため重なり順を修正。資料一覧から原文へ移動。追従はT08。

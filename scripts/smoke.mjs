@@ -865,6 +865,32 @@ try {
   }
   await page.getByText("選択を追加").click();
   await page.getByText("保存済み").waitFor();
+  if (process.argv.includes("--notes")) {
+    const click = (name) =>
+      page.getByText(name, { exact: true }).first().click();
+    await click("新規メモ");
+    await page.getByLabel("メモ", { exact: true }).fill("追記");
+    await click("固定");
+    await page
+      .getByLabel(/^注釈 2件/)
+      .first()
+      .waitFor();
+    await page.screenshot({ path: "docs/evidence/notes.png" });
+    await click("削除");
+    await page
+      .getByLabel(/^注釈 1件/)
+      .first()
+      .waitFor();
+    await click("削除を取り消す");
+    const mark = page.getByLabel(/^注釈 2件/).first();
+    await mark.click();
+    await mark.click();
+    assert.equal(
+      await page.getByLabel("メモ", { exact: true }).inputValue(),
+      "検証用メモ",
+    );
+    console.log("marker PASS");
+  }
   if (process.argv.includes("--figure")) {
     await page.locator("header").getByText("Projection notes").click();
     await page.waitForTimeout(1000);

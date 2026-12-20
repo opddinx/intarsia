@@ -380,3 +380,20 @@ nav [role="alert"] {
     background: #191b1d;
   }
 }
+.note-mark {
+  position: absolute;
+  left: 1px;
+  width: 22px;
+  min-height: 22px;
+  height: 22px;
+  border-radius: 100%;
+  padding: 0;
+  z-index: 12;
+  background: #17665e;
+  color: white;
+  font-size: 11px;
+}
+.note-mark:hover {
+  color: white;
+  background: #114b45;
+}

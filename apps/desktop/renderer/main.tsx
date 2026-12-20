@@ -129,7 +129,7 @@ function App() {
     }
     let tries = 0;
     const interval = setInterval(() => {
-      const el = document.querySelector('[data-page="' + a.page + '"]');
+      const el = area.current?.querySelector('[data-page="' + a.page + '"]');
       if (!el && a.page) jump.current?.(a.page);
       if (++tries > 40 || el) clearInterval(interval);
       if (el) el.scrollIntoView({ block: "center" });
@@ -1019,9 +1019,10 @@ function App() {
                   onClick={() => {
                     B(n.id);
                     P(true);
+                    if (n.refs[0]) reveal(n.refs[0]).then(() => B(n.id));
                   }}
                 >
-                  {n.body}
+                  {n.body || n.refs[0]?.exact || "無題"}
                 </button>
               ))}
             {docs
@@ -1317,6 +1318,24 @@ function App() {
                 tools={tools}
                 go={go}
                 hit={hit}
+                annotations={notes
+                  .filter((n) => !n.deleted)
+                  .flatMap((n) =>
+                    n.refs
+                      .filter((a) => a.doc.id === id && a.rects)
+                      .flatMap((a) =>
+                        Object.entries(a.rects!).map(([key, rects]) => ({
+                          page: Number(key) + 1,
+                          y: rects[0]?.origin?.y ?? rects[0]?.y ?? 0,
+                          label: n.body || a.exact || "無題",
+                          open: () => {
+                            B(n.id);
+                            A(a);
+                            P(true);
+                          },
+                        })),
+                      ),
+                  )}
                 jump={jump}
                 outline={doc.outline ? undefined : (items) => outline(items)}
                 restoreY={

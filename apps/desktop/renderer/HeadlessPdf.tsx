@@ -141,6 +141,7 @@ function Crop({
 export function HeadlessPdf({
   rotation,
   marks,
+  annotations = [],
   tools,
   go,
   hit,
@@ -161,6 +162,7 @@ export function HeadlessPdf({
   jump?: React.MutableRefObject<any>;
   restoreY?: number;
   rotation: number;
+  annotations?: { page: number; y: number; label: string; open: () => void }[];
   marks?: Record<number, any[]>;
   crop: boolean;
   src: string;
@@ -421,6 +423,13 @@ export function HeadlessPdf({
                                 }}
                               />
                             ))}
+                          <NoteMarks
+                            items={annotations.filter(
+                              (item) => item.page === pageIndex + 1,
+                            )}
+                            zoom={zoom}
+                            height={rotation % 2 ? width : height}
+                          />
                           {marks?.[pageIndex]?.map((r, i) => {
                             const size = {
                               width: (rotation % 2 ? height : width) / zoom,
@@ -517,4 +526,41 @@ function Links({ engine, pages, pageIndex, zoom, go }: any) {
       />
     );
   });
+}
+function NoteMarks({ items, zoom, height }: any) {
+  const groups: { top: number; items: any[] }[] = [];
+  for (const item of items.sort((a: any, b: any) => a.y - b.y)) {
+    const top = Math.max(0, Math.min(height - 24, item.y * zoom));
+    const last = groups.at(-1);
+    if (last && top - last.top < 26) last.items.push(item);
+    else groups.push({ top, items: [item] });
+  }
+  const [index, choose] = React.useState(0);
+  return (
+    <>
+      {groups.map(({ top, items }, i) => (
+        <button
+          type="button"
+          key={i}
+          className="note-mark"
+          aria-label={
+            "注釈 " +
+            items.length +
+            "件 " +
+            items.map((n: any) => n.label).join(" / ")
+          }
+          title={items.map((n: any) => n.label).join("\n")}
+          style={{ top }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            items[index % items.length].open();
+            choose(index + 1);
+          }}
+        >
+          {items.length > 1 ? items.length : "●"}
+        </button>
+      ))}
+    </>
+  );
 }
