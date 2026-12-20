@@ -1,3 +1,25 @@
+import { SelectionTools } from "./SelectionTools";
+import {
+  PanelLeft,
+  PanelRight,
+  Plus,
+  Columns2,
+  PanelsTopLeft,
+  Command,
+  ArrowLeft,
+  ArrowRight,
+  RotateCw,
+  Scan,
+  MoveHorizontal,
+  FileText,
+  Globe,
+  FolderOpen,
+  Settings2,
+  Send,
+  SquarePen,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { Catalog } from "./Catalog";
 import { diffLines } from "diff";
 import Markdown from "react-markdown";
@@ -488,6 +510,7 @@ function App() {
     pinned: boolean;
   };
   const [pair, setPair] = useState<Pair | null>(saved?.pair || null);
+  const [placing, setPlacing] = useState(false);
   const [free, dock] = useState(Boolean(saved?.free));
   const [layout, setLayout] = useState(saved?.workspace);
   useEffect(() => {
@@ -682,12 +705,14 @@ function App() {
     );
     if (next) B(next.id);
   }, [position.page, id]);
+  const [quick, setQuick] = useState("");
   function pick(s: any) {
     if (current.current !== doc?.id) return;
     if (repair) B(repair.note);
     E("");
     const item = { capturedAt: Date.now(), ...s, id: crypto.randomUUID(), doc };
     A(item);
+    setQuick(item.id);
     remember((old) => ({ ...old, main: item }));
     P(true);
   }
@@ -899,6 +924,11 @@ function App() {
           setDraft(undefined);
           return;
         }
+        if (placing && free) {
+          setPlacing(false);
+          return;
+        }
+        setQuick("");
         setCrop(false);
         setShot("");
         A(null);
@@ -907,7 +937,7 @@ function App() {
     }
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [palette, draft, table]);
+  }, [palette, draft, table, placing, free]);
   const focusUrl = () => {
     if (!doc?.url) open();
     requestAnimationFrame(() =>
@@ -1059,7 +1089,8 @@ function App() {
       ?.scrollIntoView({ block: "nearest" });
   }, [cursor]);
   const address = (
-    <form onSubmit={web}>
+    <form className="address" onSubmit={web}>
+      <Globe />
       <input
         autoFocus
         aria-label="URL"
@@ -1200,11 +1231,18 @@ function App() {
         </dialog>
       )}
       <header>
-        <button aria-expanded={side} onClick={() => L(!side)}>
+        <button
+          title="資料"
+          className="icon"
+          aria-expanded={side}
+          onClick={() => L(!side)}
+        >
+          <PanelLeft />
           資料
         </button>
         {docs.map((d) => (
           <button
+            className="documentTab"
             title={d.name}
             key={d.id}
             draggable
@@ -1226,24 +1264,48 @@ function App() {
               if (d.id !== id) open(d);
             }}
           >
-            {d.name}
+            {d.url ? <Globe /> : <FileText />}
+            <span>{d.name}</span>
           </button>
         ))}
-        <button onClick={() => open()}>＋</button>
+        <button className="icon" title="開く" onClick={() => open()}>
+          <Plus />＋
+        </button>
         <span className="tab" />
         {(doc || free) && (
           <button
+            className="icon"
+            title={free ? "通常表示" : "自由配置"}
             aria-pressed={free}
             onClick={() => {
               if (!free) setPair(null);
+              setPlacing(false);
               dock(!free);
             }}
           >
+            <PanelsTopLeft />
             {free ? "通常表示" : "自由配置"}
           </button>
         )}
+        {free && (
+          <button
+            aria-expanded={placing}
+            aria-controls="placement"
+            onClick={() => setPlacing(!placing)}
+          >
+            <SlidersHorizontal />
+            配置
+          </button>
+        )}
         {!free && candidate && doc && (
-          <button onClick={toggleSplit}>{pair ? "分割解除" : "分割"}</button>
+          <button
+            className="icon"
+            title={pair ? "分割解除" : "分割"}
+            onClick={toggleSplit}
+          >
+            <Columns2 />
+            {pair ? "分割解除" : "分割"}
+          </button>
         )}
         {pair && (
           <>
@@ -1291,9 +1353,15 @@ function App() {
             command("");
           }}
         >
-          ⌕
+          <Command />
         </button>
-        <button onClick={() => P(!panel)}>
+        <button
+          className="icon"
+          aria-expanded={panel}
+          title={panel ? "ペインを閉じる" : "メモ"}
+          onClick={() => P(!panel)}
+        >
+          <PanelRight />
           {panel ? "ペインを閉じる" : "メモ"}
         </button>
       </header>
@@ -1301,7 +1369,19 @@ function App() {
         {doc?.url ? (
           <>
             {["back", "forward", "reload"].map((x, i) => (
-              <button key={x} onClick={() => api.navigate(x)}>
+              <button
+                className="icon"
+                title={["戻る", "進む", "再読込"][i]}
+                key={x}
+                onClick={() => api.navigate(x)}
+              >
+                {i === 0 ? (
+                  <ArrowLeft />
+                ) : i === 1 ? (
+                  <ArrowRight />
+                ) : (
+                  <RotateCw />
+                )}
                 {["戻る", "進む", "再読込"][i]}
               </button>
             ))}
@@ -1328,16 +1408,20 @@ function App() {
         ) : doc ? (
           <>
             <button
+              className="icon"
+              title="前の位置"
               aria-label="前の位置"
               onClick={() => go(trail.current.past.pop() || 0, "past")}
             >
-              ←
+              <ArrowLeft />←
             </button>
             <button
+              className="icon"
+              title="次の位置"
               aria-label="次の位置"
               onClick={() => go(trail.current.future.pop() || 0, "future")}
             >
-              →
+              <ArrowRight />→
             </button>
             <input
               type="number"
@@ -1358,18 +1442,32 @@ function App() {
               }}
             />
             {position.total > 0 && <span>/ {position.total}</span>}
-            <button aria-pressed={crop} onClick={() => setCrop(!crop)}>
+            <button
+              className="icon"
+              title="矩形"
+              aria-pressed={crop}
+              onClick={() => setCrop(!crop)}
+            >
+              <Scan />
               矩形
             </button>
             <button
+              className="icon"
+              title="回転"
               onClick={() =>
                 update({ ...doc, rotation: ((doc.rotation || 0) + 1) % 4 })
               }
             >
+              <RotateCw />
               回転
             </button>
             {[0.5, 1, 1.5, 2].map((zoom) => (
-              <button key={zoom} onClick={() => update({ ...doc, zoom })}>
+              <button
+                className="zoomStep"
+                aria-pressed={(doc.zoom || 1) === zoom}
+                key={zoom}
+                onClick={() => update({ ...doc, zoom })}
+              >
                 {zoom * 100}%
               </button>
             ))}
@@ -1385,6 +1483,7 @@ function App() {
                 })
               }
             >
+              <MoveHorizontal />
               幅合わせ
             </button>
             <input
@@ -1450,6 +1549,7 @@ function App() {
       <main>
         {side && (
           <section className="library">
+            <h2>ライブラリ</h2>
             <input
               placeholder="資料・メモ検索"
               value={query}
@@ -1473,8 +1573,15 @@ function App() {
             {docs
               .filter((d) => [d.name, d.collection].join(" ").includes(query))
               .map((d) => (
-                <div key={d.id}>
-                  <button onClick={() => open(d)}>{d.name}</button>
+                <div className="libraryDoc" key={d.id}>
+                  <button
+                    title={d.name}
+                    aria-current={d.id === id}
+                    onClick={() => open(d)}
+                  >
+                    {d.url ? <Globe /> : <FileText />}
+                    {d.name}
+                  </button>
                   <button
                     onClick={() => {
                       if (id === d.id) open();
@@ -1564,7 +1671,7 @@ function App() {
                       {o.page}
                     </button>
                     <input
-                      style={{ minWidth: 46, width: 72 }}
+                      title={o.title}
                       aria-label={"章節 " + (i + 1)}
                       value={o.title}
                       onChange={(e) =>
@@ -1967,7 +2074,30 @@ function App() {
                 />
               </div>
             )}
-            <div className="reader" ref={area}>
+            <div className="reader primaryReader" ref={area}>
+              {panel && !free && !doc?.url && quick && quick === sel?.id && (
+                <SelectionTools
+                  key={quick}
+                  image={!!sel.image}
+                  hidden={options.hidden}
+                  run={(key) => {
+                    setQuick("");
+                    if (key === "メモ")
+                      save({ id: crypto.randomUUID(), body: "", refs: [sel] });
+                    else if (key === "その他")
+                      document
+                        .querySelector<HTMLButtonElement>(".actions button")
+                        ?.focus();
+                    else {
+                      invokeAction(key, actions[key]);
+                      document
+                        .querySelector<HTMLTextAreaElement>("[aria-label=指示]")
+                        ?.focus();
+                    }
+                  }}
+                />
+              )}
+
               {shot && (
                 <img
                   src={shot}
@@ -2011,7 +2141,10 @@ function App() {
               )}
               {!doc ? (
                 <div className="empty">
-                  <button onClick={pdf}>PDFを開く</button>
+                  <button className="openPdf" onClick={pdf}>
+                    <FolderOpen />
+                    PDFを開く
+                  </button>
                   {address}
                   {docs.length > 0 && (
                     <section className="recent" aria-label="最近の資料">
@@ -2073,7 +2206,25 @@ function App() {
         {panel && (
           <aside>
             <section>
-              <div>
+              <div className="paneTitle">
+                <h2>{sel ? "選択範囲" : "ノート"}</h2>
+                <button
+                  title="読解操作の設定"
+                  aria-label="読解操作の設定"
+                  aria-expanded={!!draft}
+                  onClick={() => setDraft(draft ? undefined : options)}
+                >
+                  <Settings2 />
+                </button>
+                <button
+                  title="閉じる"
+                  aria-label="ノートを閉じる"
+                  onClick={() => P(false)}
+                >
+                  <X />
+                </button>
+              </div>
+              <div className="actions">
                 {Object.entries(registered(options))
                   .filter(([name]) => !options.hidden.includes(name))
                   .map(([name, value]) => (
@@ -2086,13 +2237,6 @@ function App() {
                       {name}
                     </button>
                   ))}
-                <button
-                  aria-label="読解操作の設定"
-                  aria-expanded={!!draft}
-                  onClick={() => setDraft(draft ? undefined : options)}
-                >
-                  設定
-                </button>
               </div>
               {draft && (
                 <form
@@ -2235,6 +2379,7 @@ function App() {
                   })
                 }
               >
+                <SquarePen />
                 新規メモ
               </button>
               {active && !active.deleted && (
@@ -2450,28 +2595,33 @@ function App() {
                     onBlur={() => (editingSession.current = "")}
                     onChange={(e) => editNote(active, e.target.value)}
                   />
-                  <small>{status}</small>
-                  <button
-                    onClick={() =>
-                      save({
-                        ...active,
-                        pinned: !active.pinned,
-                        figure: undefined,
-                      })
-                    }
-                  >
-                    {active.pinned ? "固定解除" : "固定"}
-                  </button>
-                  {!!active.revisions?.length && (
+                  <div className="noteControls">
+                    <small>{status}</small>
                     <button
-                      aria-expanded={versions === active.id}
                       onClick={() =>
-                        showVersions(versions === active.id ? "" : active.id)
+                        save({
+                          ...active,
+                          pinned: !active.pinned,
+                          figure: undefined,
+                        })
                       }
                     >
-                      編集履歴
+                      {active.pinned ? "固定解除" : "固定"}
                     </button>
-                  )}
+                    {!!active.revisions?.length && (
+                      <button
+                        aria-expanded={versions === active.id}
+                        onClick={() =>
+                          showVersions(versions === active.id ? "" : active.id)
+                        }
+                      >
+                        編集履歴
+                      </button>
+                    )}
+                    <button onClick={() => save({ ...active, deleted: true })}>
+                      削除
+                    </button>
+                  </div>
                   {versions === active.id &&
                     active.revisions
                       ?.slice()
@@ -2489,9 +2639,6 @@ function App() {
                           </button>
                         </div>
                       ))}
-                  <button onClick={() => save({ ...active, deleted: true })}>
-                    削除
-                  </button>
                 </>
               )}
               {notes.map((n) => (
@@ -2594,98 +2741,103 @@ function App() {
                     </button>
                   </article>
                 ))}
-              {sel && <button onClick={() => R([...refs, sel])}>添付</button>}
-              {(pair || free) &&
-                Object.values(latest)
-                  .filter(
-                    (a) =>
-                      a.id !== sel?.id &&
-                      (free || a.doc.id === id || a.doc.id === pair?.id) &&
-                      !refs.some((r) => r.id === a.id),
-                  )
-                  .map((a) => (
-                    <button key={a.id} onClick={() => R([...refs, a])}>
-                      別ペインから添付 · {a.doc.name}
-                    </button>
-                  ))}
-              {refs.map((a, i) => (
-                <div key={i}>
-                  <small>
-                    {i + 1}. {a.doc.name} {a.page && "p." + a.page}{" "}
-                    {a.image ? "PNG" : "本文"}
-                  </small>
-                  <div className="excerpt">{a.exact}</div>
-                  <button
-                    aria-pressed={kept.includes(a.id)}
-                    onClick={() =>
-                      keep(
-                        kept.includes(a.id)
-                          ? kept.filter((x) => x !== a.id)
-                          : [...kept, a.id],
-                      )
-                    }
-                  >
-                    {kept.includes(a.id) ? "添付固定を解除" : "添付を固定"}
-                  </button>
-                  {a.image && <img width="160" src={a.image} />}
-                  <button
-                    onClick={() => {
-                      R(refs.filter((_, j) => i !== j));
-                      if (refs.filter((r) => r.id === a.id).length === 1)
-                        keep(kept.filter((x) => x !== a.id));
-                    }}
-                  >
-                    外す
-                  </button>
-                </div>
-              ))}
-              {refs.length > 0 && (
-                <div>
-                  <label>
-                    <input
-                      type="checkbox"
-                      style={{ minWidth: 0 }}
-                      checked={allowContext}
-                      onChange={(e) => setAllowContext(e.target.checked)}
-                    />
-                    今回だけMCPに見出し・前後64字を許可
-                  </label>
-                  {allowContext &&
-                    refs.map((a, i) => (
-                      <p key={i}>
-                        {a.headingPath?.join(" / ")} {a.prefix}
-                        <mark>{a.exact}</mark>
-                        {a.suffix}
-                      </p>
+              <div className="composer">
+                {sel && <button onClick={() => R([...refs, sel])}>添付</button>}
+                {(pair || free) &&
+                  Object.values(latest)
+                    .filter(
+                      (a) =>
+                        a.id !== sel?.id &&
+                        (free || a.doc.id === id || a.doc.id === pair?.id) &&
+                        !refs.some((r) => r.id === a.id),
+                    )
+                    .map((a) => (
+                      <button key={a.id} onClick={() => R([...refs, a])}>
+                        別ペインから添付 · {a.doc.name}
+                      </button>
                     ))}
-                </div>
-              )}
-              <textarea
-                aria-label="指示"
-                placeholder="質問や変更内容"
-                value={prompt}
-                onChange={(e) => F(e.target.value)}
-                onKeyDown={(e) => {
-                  if (
-                    !e.nativeEvent.isComposing &&
-                    e.key === "Enter" &&
-                    (e.ctrlKey || e.metaKey)
-                  )
-                    send();
-                }}
-              />
-              {busy && <span role="status">{events.at(-1)}</span>}
-              {busy ? (
-                <button onClick={() => api.stop()}>停止</button>
-              ) : (
-                <button onClick={send}>Codexに送信</button>
-              )}
-              <button
-                aria-expanded={details}
-                onClick={() => showDetails(!details)}
-              >
-                接続情報
-              </button>
+                {refs.map((a, i) => (
+                  <div className="attachment" key={i}>
+                    <small>
+                      {i + 1}. {a.doc.name} {a.page && "p." + a.page}{" "}
+                      {a.image ? "PNG" : "本文"}
+                    </small>
+                    <div className="excerpt">{a.exact}</div>
+                    <button
+                      aria-pressed={kept.includes(a.id)}
+                      onClick={() =>
+                        keep(
+                          kept.includes(a.id)
+                            ? kept.filter((x) => x !== a.id)
+                            : [...kept, a.id],
+                        )
+                      }
+                    >
+                      {kept.includes(a.id) ? "添付固定を解除" : "添付を固定"}
+                    </button>
+                    {a.image && <img width="160" src={a.image} />}
+                    <button
+                      onClick={() => {
+                        R(refs.filter((_, j) => i !== j));
+                        if (refs.filter((r) => r.id === a.id).length === 1)
+                          keep(kept.filter((x) => x !== a.id));
+                      }}
+                    >
+                      外す
+                    </button>
+                  </div>
+                ))}
+                {refs.length > 0 && (
+                  <div>
+                    <label>
+                      <input
+                        type="checkbox"
+                        style={{ minWidth: 0 }}
+                        checked={allowContext}
+                        onChange={(e) => setAllowContext(e.target.checked)}
+                      />
+                      今回だけMCPに見出し・前後64字を許可
+                    </label>
+                    {allowContext &&
+                      refs.map((a, i) => (
+                        <p key={i}>
+                          {a.headingPath?.join(" / ")} {a.prefix}
+                          <mark>{a.exact}</mark>
+                          {a.suffix}
+                        </p>
+                      ))}
+                  </div>
+                )}
+                <textarea
+                  aria-label="指示"
+                  placeholder="質問や変更内容"
+                  value={prompt}
+                  onChange={(e) => F(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      !e.nativeEvent.isComposing &&
+                      e.key === "Enter" &&
+                      (e.ctrlKey || e.metaKey)
+                    )
+                      send();
+                  }}
+                />
+                {busy && <span role="status">{events.at(-1)}</span>}
+                {busy ? (
+                  <button onClick={() => api.stop()}>停止</button>
+                ) : (
+                  <button className="send" onClick={send}>
+                    <Send />
+                    Codexに送信
+                  </button>
+                )}
+                <button
+                  aria-expanded={details}
+                  onClick={() => showDetails(!details)}
+                >
+                  接続情報
+                </button>
+              </div>
               {details && (
                 <div className="agent-events">
                   <button

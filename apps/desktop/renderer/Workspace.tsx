@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ArrowLeft, ArrowRight, RotateCw } from "lucide-react";
 import {
   createDockview,
   themeDark,
@@ -122,7 +123,13 @@ export function WebPane({
               aria-label={["前へ", "次へ", "再読み込み"][i]}
               onClick={() => host.navigate(a, pane)}
             >
-              {["←", "→", "↻"][i]}
+              {i === 0 ? (
+                <ArrowLeft />
+              ) : i === 1 ? (
+                <ArrowRight />
+              ) : (
+                <RotateCw />
+              )}
             </button>
           ))}
           <input
@@ -403,7 +410,12 @@ function Dock(props: Props) {
   }
   return (
     <div className="workspace">
-      <div className="paneTools" role="group" aria-label="パネル配置">
+      <div
+        id="placement"
+        className="paneTools"
+        role="group"
+        aria-label="パネル配置"
+      >
         <span>対象</span>
         <select
           aria-label="追加するパネル"

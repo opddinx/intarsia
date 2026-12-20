@@ -404,6 +404,17 @@ try {
     });
   }
   const base = await measure(page);
+  if (process.argv.includes("--screens")) {
+    const bar = page.getByRole("toolbar", { name: "選択操作" });
+    await bar.waitFor({ timeout: 3000 });
+    const b = await bar.boundingBox();
+    const mark = await page.locator("[data-anchor]").first().boundingBox();
+    assert.ok(b.y + b.height <= mark.y - 7 || mark.y + mark.height <= b.y - 7);
+    await page.screenshot({path:".local/screens/selection.png"});
+    await bar.getByTitle("短く").click();
+    assert.match(await page.getByLabel("指示", {exact:true}).inputValue(), /100字/);
+    await bar.waitFor({state:"hidden"});
+  }
   console.log("J", base);
   const expectedGlyph = [52, 126, 57, 138];
   assert.ok(
@@ -1139,11 +1150,16 @@ try {
   }, long);
   await restored.getByText("＋", { exact: true }).click();
   await restored.getByText("PDFを開く").click();
-  const tab = restored.locator("header button[aria-pressed=true]");
+  const tab = restored.locator("header .documentTab[aria-pressed=true]");
   await tab.waitFor();
   if (
     !(await tab.evaluate(
-      (el) => el.title.length > 60 && el.scrollWidth > el.clientWidth,
+      (el) => {
+        const title = el.querySelector("span");
+        return el.title.length > 60 && title.textContent === el.title &&
+          title.clientWidth > 0 && title.scrollWidth > title.clientWidth &&
+          getComputedStyle(title).textOverflow === "ellipsis";
+      },
     ))
   )
     throw Error("long title");

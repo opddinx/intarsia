@@ -71,9 +71,13 @@ try {
   await p.locator("[aria-label=メモ]").fill("確定済み");
   await p.getByText("保存済み").waitFor();
   const child = app.process();
+  // On Windows the Playwright child may be the Electron launcher. Killing
+  // that wrapper leaves the actual database writer running during recovery.
+  const mainPid = await app.evaluate(() => process.pid);
   const exited = once(child, "exit");
-  child.kill("SIGKILL");
+  process.kill(mainPid, "SIGKILL");
   await exited;
+  assert.throws(() => process.kill(mainPid, 0), { code: "ESRCH" });
   const q = await start("--reset-layout", "--safe-mode");
   await q.getByText("PDFを開く").waitFor();
   await q.locator("header").getByText("projection.pdf").waitFor();

@@ -580,11 +580,11 @@ dialog.comparison {
     color: #79cebd;
   }
 }
-header button[title]:not([aria-label]) {
+header button.documentTab {
   min-width: 64px;
   flex-shrink: 1;
 }
-header button[aria-pressed="true"] {
+header button.documentTab[aria-pressed="true"] {
   min-width: 96px;
 }
 header {
@@ -596,4 +596,422 @@ nav {
 header select {
   color: inherit;
   background: inherit;
+}
+:root {
+  --paper: #fff;
+  --desk: #f4f4f1;
+  --rule: #dddfdc;
+  --muted: #5e6462;
+  --accent: #17665e;
+  --wash: color-mix(in srgb, var(--accent) 10%, var(--paper));
+  font-variant-numeric: tabular-nums;
+  scrollbar-color: #8886 transparent;
+  scrollbar-width: thin;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #222528;
+    --desk: #191b1d;
+    --rule: #383d3f;
+    --muted: #b3b9b7;
+    --accent: #79cebd;
+  }
+  a {
+    color: var(--accent);
+  }
+  [role="alert"] {
+    color: #ff9990;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  input,
+  textarea {
+    transition:
+      background-color 0.14s,
+      border-color 0.14s,
+      color 0.14s;
+  }
+}
+button:hover,
+button[aria-expanded="true"] {
+  background: var(--wash);
+  color: var(--accent);
+}
+button .lucide,
+.address .lucide {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  stroke-width: 1.75;
+  flex: none;
+}
+button:has(.lucide):not(.icon) .lucide {
+  margin-right: 6px;
+}
+header,
+nav {
+  color: var(--muted);
+  scrollbar-width: none;
+  gap: 4px;
+}
+header {
+  background: var(--desk);
+  border: 0;
+}
+header button.icon,
+nav .icon,
+header button[aria-label="コマンド"],
+.paneTitle button {
+  font-size: 0;
+  line-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  min-width: 30px;
+  width: 30px;
+  height: 28px;
+}
+header button[aria-label="コマンド"] .lucide,
+.paneTitle button .lucide {
+  margin: 0 !important;
+}
+header .documentTab {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  height: 32px;
+  align-self: end;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+}
+.documentTab span,
+.paneTitle h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+header .documentTab[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--accent);
+  font-weight: 600;
+}
+header .icon[aria-pressed="true"],
+nav button[aria-pressed="true"] {
+  background: var(--wash);
+  color: var(--accent);
+}
+nav {
+  border-color: var(--rule);
+  box-shadow: 0 -1px var(--rule);
+}
+nav input,
+.address,
+.library > input {
+  background: var(--desk);
+  border-color: transparent;
+}
+nav input[type="number"] {
+  text-align: center;
+  min-width: 44px !important;
+  max-width: 48px !important;
+}
+nav span + button {
+  margin-left: 16px;
+}
+.zoomStep {
+  padding: 2px 7px;
+  font-size: 12px;
+}
+nav > input[placeholder="検索"] {
+  margin-left: auto;
+  flex: 0 1 172px;
+}
+.address {
+  align-items: center;
+  border-radius: 6px;
+  padding-left: 10px;
+  color: var(--muted);
+}
+.address input {
+  border: none;
+  background: transparent;
+  color: inherit;
+}
+.address button {
+  color: var(--accent);
+  font-weight: 600;
+}
+.empty {
+  gap: 12px;
+  padding-bottom: 8vh;
+}
+.empty .openPdf,
+.empty .address,
+.empty .recent {
+  width: min(364px, 90%);
+  max-width: none;
+}
+.empty .openPdf,
+.empty .address {
+  min-height: 42px;
+  border-radius: 6px;
+}
+.empty .address {
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+.empty .address button {
+  background: transparent;
+  color: var(--accent);
+  margin-right: 4px;
+}
+.empty .recent {
+  height: auto;
+  padding: 16px 0;
+}
+.recent strong {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 8px;
+}
+.empty .recent button {
+  max-width: none;
+  padding: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.library {
+  border-right: 1px solid var(--rule);
+  background: var(--desk);
+}
+.library > input {
+  width: 100%;
+  background: var(--paper);
+  margin: 12px 0;
+}
+.library > button {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.library h2,
+.paneTitle h2 {
+  font-size: 16px;
+  line-height: 24px;
+  margin: 0;
+  font-weight: 600;
+}
+aside {
+  border-color: var(--rule);
+}
+aside section {
+  scrollbar-width: thin;
+}
+.paneTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.actions button {
+  padding: 2px 6px;
+  color: var(--muted);
+}
+blockquote:empty {
+  display: none;
+}
+aside blockquote,
+.excerpt {
+  padding: 8px 12px;
+  background: var(--wash);
+  border-left: 2px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+aside .answer {
+  font-size: 15px;
+  line-height: 25px;
+  max-width: 40em;
+}
+aside textarea {
+  border-radius: 6px;
+  border-color: var(--rule);
+  margin: 8px 0;
+}
+aside textarea[aria-label="指示"] {
+  background: var(--desk);
+  min-height: 76px;
+}
+.send {
+  background: #17665e;
+  color: white;
+}
+.send:hover,
+.openPdf:hover {
+  background: #10564e;
+  color: white;
+}
+body:not(:has(header [aria-controls="placement"][aria-expanded="true"]))
+  #placement {
+  display: none;
+}
+.dockRoot.dockRoot {
+  --dv-group-view-background-color: var(--desk);
+  --dv-tabs-and-actions-container-background-color: var(--desk);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--paper);
+  --dv-activegroup-visiblepanel-tab-color: var(--accent);
+  --dv-separator-border: var(--rule);
+  --dv-tabs-and-actions-container-height: 32px;
+}
+.workspace .dockSlot > textarea {
+  margin: 0;
+  padding: 16px;
+  border: none;
+  font-size: 15px;
+  line-height: 25px;
+}
+header button,
+nav button,
+aside button:not(.send),
+.library button {
+  border-color: transparent;
+}
+.paneTitle h2 {
+  margin-right: auto;
+}
+.paneTitle {
+  gap: 4px;
+}
+.actions {
+  justify-content: space-between;
+}
+.actions button {
+  padding: 2px 4px;
+}
+.primaryReader {
+  position: relative;
+}
+.reader > .selectionTools:not([hidden]) {
+  display: flex;
+  position: absolute;
+  z-index: 20;
+  gap: 4px;
+  height: auto;
+  background: var(--paper);
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  box-shadow: 0 3px 14px #0002;
+}
+.selectionTools button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  padding: 0;
+  border-color: transparent;
+}
+.selectionTools button:has(.lucide):not(.icon) .lucide {
+  margin: 0;
+}
+.libraryDoc {
+  display: flex;
+  align-items: center;
+}
+.libraryDoc button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.libraryDoc [aria-current="true"] {
+  background: var(--wash);
+  color: var(--accent);
+}
+.library h3 {
+  font-size: 13px;
+  line-height: 20px;
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+}
+.branch input {
+  padding: 2px 4px;
+  border-color: transparent;
+  background: transparent;
+  text-overflow: ellipsis;
+}
+.branch input:hover,
+.branch input:focus {
+  background: var(--paper);
+}
+.libraryDoc:not(:hover, :focus-within) button:last-child,
+.branch:not(:hover, :focus-within) button:last-child {
+  opacity: 0;
+}
+aside > section {
+  display: flex;
+  flex-direction: column;
+}
+aside > section > * {
+  flex-shrink: 0;
+  max-width: 100%;
+  min-width: 0;
+}
+aside > section > button {
+  align-self: flex-start;
+}
+.composer {
+  margin-top: auto;
+  padding: 12px 0 0;
+}
+.attachment {
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+}
+.noteControls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.noteControls small {
+  margin-right: auto;
+  color: var(--muted);
+}
+.noteControls button {
+  padding: 2px 6px;
+}
+.attachment small,
+aside article strong {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.attachment .excerpt {
+  margin: 4px 0;
+  max-height: 5em;
+}
+aside article strong {
+  display: block;
+}
+aside article > button:first-of-type {
+  color: var(--accent);
+  padding-left: 0;
+}
+aside fieldset {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  margin: 8px 0;
+  min-width: 0;
+}
+.address:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.address input:focus-visible {
+  outline: none;
 }

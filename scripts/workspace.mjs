@@ -113,6 +113,8 @@ try {
     .selectOption({ label: "Projection notes" });
   await visible(1);
   await click("自由配置");
+  assert.equal(await p.locator("#placement").isVisible(), false);
+  await click("配置");
   const add = async (name, dir) => {
     await p.getByLabel("追加するパネル").selectOption({ label: name });
     await p.getByLabel("配置先", { exact: true }).selectOption(dir);
@@ -130,6 +132,7 @@ try {
   assert.equal(await p.locator(".dv-groupview:visible").count(), 4);
   await p.getByLabel("配置の基準").selectOption({ index: 1 });
   await add("図 1", "below");
+  await click("配置");
   await visible(2);
   const graph = await app.evaluate(
     ({ BrowserWindow }) => BrowserWindow.getAllWindows().length,
@@ -220,6 +223,7 @@ try {
   await checkFigure();
   await p.locator(".dv-tab").filter({ hasText: "主画面" }).dblclick();
   await visible(0);
+  await click("配置");
   await click("最大化・復帰");
   await visible(2);
   assert.equal(await p.getByLabel("パネルのメモ").inputValue(), "配置後のメモ");

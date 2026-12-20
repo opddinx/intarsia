@@ -12,6 +12,33 @@ export async function screens(app, p, state) {
     for (const colorScheme of ["light", "dark"]) {
       await p.emulateMedia({ colorScheme });
       await p.waitForTimeout(160);
+      if (
+        ["article", "translation", "missing"].includes(state) &&
+        process.platform === "win32"
+      ) {
+        // page.screenshot omits Electron's separate WebContentsView.
+        const png = await app.evaluate(
+          async ({ BrowserWindow, desktopCapturer }) => {
+            const host = BrowserWindow.getAllWindows()[0];
+            const [width, height] = host.getSize();
+            const windows = await desktopCapturer.getSources({
+              types: ["window"],
+              thumbnailSize: { width, height },
+            });
+            const source = windows.find(
+              (w) => w.id === host.getMediaSourceId(),
+            );
+            return source?.thumbnail.toPNG().toString("base64");
+          },
+        );
+        if (png)
+          await (
+            await import("node:fs/promises")
+          ).writeFile(
+            `.local/screens/full-${state}-${width}-${colorScheme}.png`,
+            Buffer.from(png, "base64"),
+          );
+      }
       if (state === "article") {
         const bytes = await app.evaluate(async ({ webContents }) =>
           (
