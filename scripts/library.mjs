@@ -75,6 +75,22 @@ try {
   assert.equal(edge.confirmed,false)
   await p.getByText("未確認",{exact:true}).scrollIntoViewIfNeeded()
   await p.locator(".library").screenshot({path:"docs/evidence/refs.png"})
+  if(process.argv.includes("--live")){
+    await click("根拠を見る")
+    await click("2件をCodexに送信して提案")
+    await p.getByText("提案を採用").waitFor({timeout:90000})
+    const proposed=(await p.evaluate(()=>window.host.read("edges")))[0]
+    assert.equal(proposed.confirmed,false)
+    assert.ok(proposed.proposal.reason)
+    await p.getByText("提案を採用").scrollIntoViewIfNeeded()
+    await p.locator(".library").screenshot({path:"docs/evidence/proposal.png"})
+    await click("提案を採用")
+    await p.locator(".suggestion").waitFor({state:"detached"})
+    assert.equal(await p.getByLabel("関係を変更").inputValue(),proposed.proposal.label)
+    await click("未確認")
+    await p.getByText("確認済み").waitFor()
+    console.log("proposal PASS")
+  }
   console.log("library PASS");
 } finally {
   await app.close();

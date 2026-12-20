@@ -156,3 +156,7 @@ Windows npm run fixtures と node scripts/library.mjs。埋込目次なしの[�
 ### 5.3
 
 Windows library.mjs でEmbedPDFの文字と矩形から図表・式・引用候補を抽出。引用元のファイル名と式番号から[3候補](evidence/refs.png)を提示し、選んだp.1のCovariance行と引用元を未確認で保存。自動照合はファイル名等が明示されたPDFを中心に実装し、その他はT11の手動接続を併用。
+
+### 5.4
+
+Windows library.mjs --live。利用者が選んだ出典2件から実Codexが[関係と理由を提案](evidence/proposal.png)。採用後も確認操作までは未確認。前提、導出、主張と根拠、支持・反証等を手動と同じ選択肢に制限。
