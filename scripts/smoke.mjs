@@ -559,6 +559,7 @@ try {
     };
     await click("メモ");
     await click("添付");
+    await click("添付を固定");
     await input.fill("これを説明して。1文で");
     await send();
     await page.locator("header").getByText("Projection notes").click();
@@ -584,10 +585,13 @@ try {
     await click("この資料の回答");
     if (a.refs.length !== 1 || a.refs[0].doc.url || a.refs[0].exact !== "J")
       throw Error("late");
-    await click("添付");
+    await click("訳す");
+    assert.equal(await page.getByText("外す", { exact: true }).count(), 2);
+    await click("添付固定を解除");
     await click("添付");
     await page.getByText("外す").last().click();
     await input.fill("2つの抜粋を1文で比較");
+    await page.screenshot({ path: "docs/evidence/attachments.png" });
     await send();
     const b = await wait(2);
     if (b.refs.length !== 2 || !b.refs[1].doc.url) throw Error("attachments");

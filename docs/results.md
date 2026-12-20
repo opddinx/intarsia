@@ -116,3 +116,7 @@ Windows node scripts/smoke.mjs --repair。別PDFを拒否し、同じ内容で�
 ### 3.1
 
 Windows node scripts/smoke.mjs --probe --live で実Codexへ2回[再接続](evidence/agent-status.png)し、各セッションのACP v1と画像対応表示、続く実送信応答を確認。進行と権限判断は選択時のみ詳細表示し、本文・認証情報は記録しない。キャンセルは初期接続中も子プロセスに伝達。
+
+### 3.2
+
+Windows --reading。PDFを固定し、Webで訳を選んでもPDFが残り2件。解除して重複追加・除外後の[2資料のプレビュー](evidence/attachments.png)とACPブロックのSHA-256を照合。応答前の切替と停止後の件数もT05 PASS。分割時は他ペインの直近選択を明示添付できる。

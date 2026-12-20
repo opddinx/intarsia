@@ -28,6 +28,7 @@ type Anchor = {
   id: string;
   doc: Doc;
   exact: string;
+  capturedAt?:number;
   page?: number;
   rects?: Record<string, any[]>;
   image?: string;
@@ -146,6 +147,8 @@ function App() {
       if (el) el.scrollIntoView({ block: "center" });
     }, 100);
   }
+  const [kept, keep] = useState<string[]>([]);
+  const [latest, remember] = useState<Record<string, Anchor>>({});
   const [allowContext, setAllowContext] = useState(false);
   const [events, log] = useState<string[]>([]);
   const [details, showDetails] = useState(false);
@@ -470,7 +473,9 @@ function App() {
     if (current.current !== doc?.id) return;
     if (repair) B(repair.note);
     E("");
-    A({ capturedAt: Date.now(), ...s, id: crypto.randomUUID(), doc });
+    const item = { capturedAt: Date.now(), ...s, id: crypto.randomUUID(), doc };
+    A(item);
+    remember((old) => ({ ...old, main: item }));
     P(true);
   }
   function update(d: Doc) {
@@ -1281,7 +1286,14 @@ function App() {
                 zoom={0.75}
                 crop={false}
                 select={(s) => {
-                  A({ ...s, id: crypto.randomUUID(), doc: pdfDoc });
+                  const item = {
+                    exact:"",capturedAt: Date.now(),
+                    ...s,
+                    id: crypto.randomUUID(),
+                    doc: pdfDoc,
+                  } as Anchor;
+                  A(item);
+                  remember((old) => ({ ...old, secondary: item }));
                   P(true);
                 }}
               />
@@ -1397,7 +1409,13 @@ function App() {
                           R(
                             name === "比較"
                               ? [...refs.filter((a) => a.id !== sel.id), sel]
-                              : [sel],
+                              : [
+                                  ...refs.filter(
+                                    (a) =>
+                                      kept.includes(a.id) && a.id !== sel.id,
+                                  ),
+                                  sel,
+                                ],
                           );
                       }}
                     >
@@ -1859,11 +1877,46 @@ function App() {
                   </article>
                 ))}
               {sel && <button onClick={() => R([...refs, sel])}>添付</button>}
+              {pair &&
+                Object.values(latest)
+                  .filter(
+                    (a) =>
+                      a.id !== sel?.id &&
+                      (a.doc.id === id || a.doc.id === pair.id) &&
+                      !refs.some((r) => r.id === a.id),
+                  )
+                  .map((a) => (
+                    <button key={a.id} onClick={() => R([...refs, a])}>
+                      別ペインから添付 · {a.doc.name}
+                    </button>
+                  ))}
               {refs.map((a, i) => (
                 <div key={i}>
-                  {i + 1}. {a.exact}
+                  <small>
+                    {i + 1}. {a.doc.name} {a.page && "p." + a.page}{" "}
+                    {a.image ? "PNG" : "本文"}
+                  </small>
+                  <div className="excerpt">{a.exact}</div>
+                  <button
+                    aria-pressed={kept.includes(a.id)}
+                    onClick={() =>
+                      keep(
+                        kept.includes(a.id)
+                          ? kept.filter((x) => x !== a.id)
+                          : [...kept, a.id],
+                      )
+                    }
+                  >
+                    {kept.includes(a.id) ? "添付固定を解除" : "添付を固定"}
+                  </button>
                   {a.image && <img width="160" src={a.image} />}
-                  <button onClick={() => R(refs.filter((_, j) => i !== j))}>
+                  <button
+                    onClick={() => {
+                      R(refs.filter((_, j) => i !== j));
+                      if (refs.filter((r) => r.id === a.id).length === 1)
+                        keep(kept.filter((x) => x !== a.id));
+                    }}
+                  >
                     外す
                   </button>
                 </div>
