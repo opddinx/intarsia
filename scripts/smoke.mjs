@@ -72,6 +72,19 @@ try {
     );
   });
   await screens(app, page, "article");
+  if(process.argv.includes("--mcp")){
+    await page.getByText("添付",{exact:true}).click()
+    await page.getByLabel(/今回だけMCP/).check()
+    await page.locator('[aria-label=指示]').fill("Use context_get and document_read. What English word immediately follows 'point' in the suffix? Respond with one word only.")
+    await page.getByText("Codexに送信").click()
+    await page.locator('article').waitFor({timeout:90000})
+    const [response]=await page.evaluate(()=>window.host.read("turns"))
+    assert.ok(response.calls.some(c=>c.name==="document_read"&&c.id===response.refs[0].id))
+    assert.match(response.answer,/projects/i)
+    assert.equal(await page.getByLabel(/今回だけMCP/).isChecked(),false)
+    await page.screenshot({path:'docs/evidence/mcp.png'})
+    console.log("MCP UI PASS")
+  }
   if (process.argv.includes("--live")) {
     await page.getByText("訳す").click();
     await page.getByText("Codexに送信").click();
@@ -481,7 +494,10 @@ try {
   if(!process.argv.includes("--figure")){
     await page.getByText('回転',{exact:true}).click()
     await img.waitFor()
+    await img.evaluate(el=>el.decode())
+    await page.locator('[data-page="1"] [data-anchor]').first().evaluate(el=>el.scrollIntoView({inline:'center',block:'nearest'}))
     const rotated=await img.boundingBox()
+    assert.ok(await page.evaluate(({x,y})=>document.elementFromPoint(x+719,y+37)?.closest("[data-page]")?.dataset.page==="1",rotated),"rotated crop not in view")
     await page.mouse.move(rotated.x+719,rotated.y+37)
     await page.mouse.down()
     await page.mouse.move(rotated.x+739,rotated.y+290,{steps:5})
@@ -579,7 +595,7 @@ try {
     throw Error("edge");
   await app.close();
   app = await launch(backup);
-  const restored = await app.firstWindow({ timeout: 15000 });
+  let restored = await app.firstWindow({ timeout: 15000 });
   await restored
     .locator('[data-page="1"] img')
     .first()
@@ -694,10 +710,10 @@ try {
   await restored.locator("aside").waitFor({ state: "hidden" });
   console.log("keyboard PASS");
   if (process.argv.includes("--outline")) {
-    const library = restored.locator(".library");
+    let library = restored.locator(".library");
     if (!(await library.count()))
       await restored.getByText("資料", { exact: true }).click();
-    const chapter = library.locator('[aria-label="章節 1"]');
+    let chapter = library.locator('[aria-label="章節 1"]');
     await chapter.waitFor();
     if (!/Projection/.test(await chapter.inputValue()))
       throw Error("inferred outline");
@@ -752,7 +768,11 @@ try {
     }
     await library.getByText("未確認").first().click();
     await library.getByText("確認済み").first().waitFor();
-    await restored.reload();
+    await app.close();
+    app = await launch(backup);
+    restored = await app.firstWindow({ timeout: 15000 });
+    library = restored.locator(".library");
+    chapter = library.locator('[aria-label="章節 1"]');
     await restored.getByText("資料", { exact: true }).click();
     await library
       .locator("button")
@@ -770,6 +790,14 @@ try {
     await library
       .locator('[aria-label="関係を変更"]')
       .waitFor({ state: "detached" });
+    await app.close();
+    app = await launch(backup);
+    restored = await app.firstWindow({ timeout: 15000 });
+    await restored.getByText("資料", { exact: true }).click();
+    library = restored.locator(".library");
+    await library.locator("button").filter({hasText:"projection.pdf"}).last().click();
+    await library.locator('[aria-label="章節 1"]').waitFor();
+    if (await library.locator('[aria-label="関係を変更"]').count()) throw Error("deleted relation returned");
     console.log("T11 PASS");
   }
   if (process.argv.includes("--public")) {

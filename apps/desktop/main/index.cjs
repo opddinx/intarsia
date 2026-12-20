@@ -207,7 +207,7 @@ app.whenReady().then(() => {
       .catch(() => {});
   });
   let task;
-  ipcMain.handle("ask", async (e, text, images, receipt=false) => {
+  ipcMain.handle("ask", async (e, text, images, receipt=false,scopeRefs) => {
     trusted(e);
     if (
       task ||
@@ -223,8 +223,13 @@ app.whenReady().then(() => {
       const { connectAgent } = await import(
         "../../../packages/agent/client.mjs"
       );
+      if(receipt&&scopeRefs){
+        const {createScope}=await import("../../../packages/agent/scope.mjs")
+        ticket.scope=await createScope(scopeRefs)
+        if(ticket.cancelled)throw Error("停止しました")
+      }
       const agent = (ticket.agent = await connectAgent(
-        path.join(dir, "proposals"),
+        path.join(dir, "proposals"),undefined,ticket.scope?[ticket.scope.server]:[],
       ));
       if (ticket.cancelled) throw Error("停止しました");
       if (
@@ -235,15 +240,17 @@ app.whenReady().then(() => {
       let digest
       const answer=await agent.prompt(text,images,blocks=>{if(receipt)digest=require("node:crypto").createHash("sha256").update(JSON.stringify(blocks)).digest("hex")})
       if(ticket.cancelled)throw Error("停止しました")
-      return receipt?{answer,digest}:answer
+      return receipt?{answer,digest,calls:ticket.scope?.calls,proposals:ticket.scope?.proposals}:answer
     } finally {
-      ticket.agent?.close();
+      ticket.agent?.close()
+      ticket.scope?.close()
       task = null;
     }
   });
   function stop() {
     if (task) {
       task.cancelled = true;
+      task.scope?.close();task.scope=null;
       task.agent?.cancel().catch(() => {});
       task.agent?.close();
     }

@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld("host", {
   controls: (s,i,image) => ipcRenderer.invoke("controls",s,i,image),
   preview: (s, i, c,image) => ipcRenderer.invoke("preview", s, i, c || [],image),
   destroy: () => ipcRenderer.send("destroy"),
-  ask: (text, images,receipt=false) => ipcRenderer.invoke("ask", text, images,receipt),
+  ask: (text, images,receipt=false,scope) => ipcRenderer.invoke("ask", text, images,receipt,scope),
   stop: () => ipcRenderer.send("stop"),
   read: (id) => ipcRenderer.invoke("read", id),
   write: (id, v) => ipcRenderer.invoke("write", id, JSON.stringify(v)),
