@@ -91,6 +91,23 @@ try {
     await p.getByText("確認済み").waitFor()
     console.log("proposal PASS")
   }
+  await p.locator(".references button").first().click()
+  await click("新規メモ")
+  await p.getByLabel("メモ",{exact:true}).fill("図1と式の対応")
+  await p.getByText("保存済み").waitFor()
+  const mode=p.getByLabel("関係図の範囲")
+  await mode.selectOption("文献内")
+  assert.ok(await p.getByText("比較表").isDisabled())
+  await mode.selectOption("文献間")
+  await click("比較表")
+  const table=p.locator(".comparison")
+  await table.waitFor()
+  assert.match(await table.innerText(),/Covariance/)
+  assert.match(await table.innerText(),/図1と式の対応/)
+  await p.screenshot({path:"docs/evidence/comparison.png"})
+  await table.getByText(/projection.pdf p.1/).click()
+  await p.locator(".panes [data-anchor]").first().waitFor()
+  await p.locator(".library [data-related=true]").first().waitFor()
   console.log("library PASS");
 } finally {
   await app.close();

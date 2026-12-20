@@ -160,3 +160,7 @@ Windows library.mjs でEmbedPDFの文字と矩形から図表・式・引用候�
 ### 5.4
 
 Windows library.mjs --live。利用者が選んだ出典2件から実Codexが[関係と理由を提案](evidence/proposal.png)。採用後も確認操作までは未確認。前提、導出、主張と根拠、支持・反証等を手動と同じ選択肢に制限。
+
+### 5.5
+
+Windows library.mjs --live で文献内表示に他文献の辺が混入しないこと、文献間の[比較表](evidence/comparison.png)に引用元、式、関係とメモが並ぶことを確認。対応先をクリックしてPDFの強調と関係図の選択を検査。

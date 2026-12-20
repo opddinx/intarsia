@@ -361,6 +361,12 @@ function App() {
   const [edges, Z] = useState(links),
     [query, J] = useState(""),
     [label, K] = useState("引用");
+  const [graphMode,graph]=useState("全件")
+  const [table,showTable]=useState(false)
+  const tableDialog=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{if(table)tableDialog.current?.showModal()},[table])
+  const visibleEdge=(edge:Edge)=>graphMode==="全件"||(graphMode==="文献間"?edge.a.doc.id!==edge.b.doc.id:edge.a.doc.id===id&&edge.b.doc.id===id)
+  useEffect(()=>{if(sel&&side)requestAnimationFrame(()=>document.querySelector(".library [data-related=true]:not([hidden])")?.scrollIntoView({block:"nearest"}))},[sel?.id,side])
   const [review,setReview]=useState<Edge>()
   const latestEdges=useRef(edges);latestEdges.current=edges
   async function suggest(edge:Edge){
@@ -703,7 +709,7 @@ function App() {
     const sync = () => {
       const { x, y, width, height } = node.getBoundingClientRect();
       api.bounds(
-        doc?.url && !shot && !remote && palette === null && width
+        doc?.url && !shot && !remote && !table && palette === null && width
           ? { id: doc.id, x, y, width, height }
           : null,
       );
@@ -712,11 +718,12 @@ function App() {
     ro.observe(node);
     sync();
     return () => ro.disconnect();
-  }, [doc, error, side, panel, shot, split, palette, remote, pair]);
+  }, [doc, error, side, panel, shot, split, palette, remote, pair,table]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (e.isComposing) return;
       if (e.key === "Escape") {
+        if(table){showTable(false);return}
         if (palette !== null) {
           e.preventDefault();
           command(null);
@@ -734,7 +741,7 @@ function App() {
     }
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [palette, draft]);
+  }, [palette, draft,table]);
   const focusUrl = () => {
     if (!doc?.url) open();
     requestAnimationFrame(() =>
@@ -945,6 +952,13 @@ function App() {
           </div>
         </dialog>
       )}
+      {table&&<dialog className="comparison" ref={tableDialog} onCancel={()=>showTable(false)}>
+        <button onClick={()=>showTable(false)}>閉じる</button>
+        <table><thead><tr><th>出典</th><th>関係</th><th>対応箇所</th><th>メモ</th></tr></thead>
+        <tbody>{edges.filter(visibleEdge).map(({a,b,label,confirmed},i)=>{
+          const cell=(ref:Anchor)=><td><button onClick={()=>{showTable(false);reveal(ref)}}>{ref.doc.name} {ref.page&&"p."+ref.page}</button><div>{ref.excerpt||ref.exact}</div>{ref.image&&<img style={{maxWidth:"100%"}} src={ref.image}/>}</td>
+          return <tr key={i}>{cell(a)}<td>{label} →<br/>{confirmed?"確認済み":"未確認"}</td>{cell(b)}<td>{notes.filter(n=>!n.deleted&&n.refs.some(r=>r.id===a.id||r.id===b.id)).map(n=><button key={n.id} onClick={()=>{B(n.id);P(true);showTable(false)}}>{n.body||"無題"}</button>)}</td></tr>
+        })}</tbody></table></dialog>}
       <header>
         <button aria-expanded={side} onClick={() => L(!side)}>
           資料
@@ -1301,6 +1315,8 @@ function App() {
               </div>}
             </>}
             <h3>関係図</h3>
+            <select aria-label="関係図の範囲" value={graphMode} onChange={e=>graph(e.target.value)}>{["全件","文献内","文献間"].map(v=><option key={v}>{v}</option>)}</select>
+            <button disabled={!edges.some(visibleEdge)} onClick={()=>showTable(true)}>比較表</button>
             {from && (
               <div>
                 {from.doc.name}{" "}
@@ -1357,7 +1373,7 @@ function App() {
             )}
             {edges.map(({ a, b, label, confirmed,proposal }, i) => (
               <div
-                key={i}
+                key={i} hidden={!visibleEdge(edges[i])} data-related={a.id===sel?.id||b.id===sel?.id}
                 style={{
                   borderLeft: confirmed
                     ? "2px solid #17665e"

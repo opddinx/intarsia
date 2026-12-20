@@ -414,3 +414,4 @@ nav [role="alert"] {
 .catalog{height:auto;padding:4px 0}.library input,.library textarea,.library button{max-width:100%}.catalog input{display:block;width:100%}
 .branch:not([hidden]){display:flex;align-items:center}.branch button{padding:2px 4px;flex-shrink:0}.branch input{min-width:40px}
 .references{max-height:180px;overflow:auto;border-left:2px solid #8887}
+dialog.comparison{width:min(1100px,92vw);max-height:76vh}.comparison table{width:100%;table-layout:fixed;border-collapse:collapse}.comparison th,.comparison td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid #8886;overflow-wrap:anywhere}.comparison th:nth-child(2){width:116px}.comparison button{color:#17665e;width:auto;max-width:100%}.library [data-related=true]{background:#79cebd33}@media(prefers-color-scheme:dark){.comparison button{color:#79cebd}}
