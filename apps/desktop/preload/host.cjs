@@ -5,7 +5,11 @@ contextBridge.exposeInMainWorld("host", {
     ipcRenderer.on("command", listener);
     return () => ipcRenderer.removeListener("command", listener);
   },
-  purge:()=>ipcRenderer.invoke('purge'),
+  purge: () => ipcRenderer.invoke("purge"),
+  subscriptions: () =>
+    ["location", "selection", "link", "command", "agent-event"].map((name) =>
+      ipcRenderer.listenerCount(name),
+    ),
   backup: () => ipcRenderer.invoke("backup"),
   headings: (url, index) => ipcRenderer.invoke("headings", url, index),
   capture: (url) => ipcRenderer.invoke("capture", url),

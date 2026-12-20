@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { _electron as electron } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import { readFile, writeFile, mkdtemp } from "node:fs/promises";
@@ -14,17 +15,20 @@ const app = await electron.launch({ args: [".", "--user-data-dir=" + dir] });
 try {
   const p = await app.firstWindow();
   p.setDefaultTimeout(10000);
-  const metrics = () =>
-    app.evaluate(({ app, ipcMain }) => {
-      const procs = app.getAppMetrics();
-      return {
-        processes: procs.length,
-        kib: procs.reduce((sum, p) => sum + p.memory.workingSetSize, 0),
-        listeners: ipcMain
-          .eventNames()
-          .reduce((sum, k) => sum + ipcMain.listenerCount(k), 0),
-      };
-    });
+  const metrics = async () => ({
+    subscriptions: await p.evaluate(() => window.host.subscriptions()),
+    ...(await (async () =>
+      app.evaluate(({ app, ipcMain }) => {
+        const procs = app.getAppMetrics();
+        return {
+          processes: procs.length,
+          kib: procs.reduce((sum, p) => sum + p.memory.workingSetSize, 0),
+          listeners: ipcMain
+            .eventNames()
+            .reduce((sum, k) => sum + ipcMain.listenerCount(k), 0),
+        };
+      }))()),
+  });
   const code = await readFile("docs/evidence/t07-0.js.txt", "utf8");
   for (const file of [input, large]) {
     await app.evaluate(({ dialog }, file) => {
@@ -65,7 +69,11 @@ try {
       await p.evaluate(() => window.host.destroy());
       await p.getByText("＋", { exact: true }).click();
       await p.waitForTimeout(150);
-      if (!i || i === 10 || i === 20) console.log(i, await metrics());
+      if (!i || i === 10 || i === 20) {
+        const m = await metrics();
+        assert.ok(m.subscriptions.every((n) => n === 1));
+        console.log(i, m);
+      }
     }
     for (const [name, values] of Object.entries(series)) {
       values.sort((a, b) => a - b);

@@ -264,16 +264,28 @@ export function HeadlessPdf({
                   setPages(d);
                   tools.current = {
                     pages: d.pages,
-                    scan:async()=>{
-                      const items=[]
-                      for(const p of d.pages){
-                        if(!alive.current)throw Error("closed")
-                        const {runs}=await engine.getPageTextRuns(d,p).toPromise()
-                        for(const r of runs)if(/(?:\.pdf|\b(?:eq|fig|figure|table)\.?\s*\(?\d|[図表式]\s*\d|\(\d+\)|\[\d+\]|10\.\d{4,9}\/)/i.test(r.text))
-                          items.push({exact:r.text.trim(),page:p.index+1,rects:{[p.index]:[r.rect]}})
-                        if(p.index%5===0)await new Promise(r=>setTimeout(r,8))
+                    scan: async () => {
+                      const items = [];
+                      for (const p of d.pages) {
+                        if (!alive.current) throw Error("closed");
+                        const { runs } = await engine
+                          .getPageTextRuns(d, p)
+                          .toPromise();
+                        for (const r of runs)
+                          if (
+                            /(?:\.pdf|\b(?:eq|fig|figure|table)\.?\s*\(?\d|[図表式]\s*\d|\(\d+\)|\[\d+\]|10\.\d{4,9}\/)/i.test(
+                              r.text,
+                            )
+                          )
+                            items.push({
+                              exact: r.text.trim(),
+                              page: p.index + 1,
+                              rects: { [p.index]: [r.rect] },
+                            });
+                        if (p.index % 5 === 0)
+                          await new Promise((r) => setTimeout(r, 8));
                       }
-                      return items
+                      return items;
                     },
                     search: (q: string) =>
                       engine.searchAllPages(d, q).toPromise(),
@@ -303,11 +315,23 @@ export function HeadlessPdf({
                   const { runs } = await engine
                     .getPageTextRuns(d, p)
                     .toPromise();
-                  for(const run of runs){
-                   const title=run.text.trim()
-                   const number=title.match(/^(\d{1,2}(?:\.\d{1,2}){0,4})[.)]?\s+\S/)
-                   if(!title||title.length>140||run.fontSize<15&&(!number||run.fontSize<11))continue
-                   items.push({title,page:p.index+1,level:number?number[1].split(".").length-1:0,guess:true})
+                  for (const run of runs) {
+                    const title = run.text.trim();
+                    const number = title.match(
+                      /^(\d{1,2}(?:\.\d{1,2}){0,4})[.)]?\s+\S/,
+                    );
+                    if (
+                      !title ||
+                      title.length > 140 ||
+                      (run.fontSize < 15 && (!number || run.fontSize < 11))
+                    )
+                      continue;
+                    items.push({
+                      title,
+                      page: p.index + 1,
+                      level: number ? number[1].split(".").length - 1 : 0,
+                      guess: true,
+                    });
                   }
                 }
                 if (alive.current) outline(items);

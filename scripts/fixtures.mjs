@@ -86,9 +86,9 @@ ctx.assign(
 );
 cited.catalog.set(PDFName.of("Outlines"), root);
 await writeFile(".local/citing.pdf", await cited.save());
-const numbered=await PDFDocument.create()
-const chapter=numbered.addPage([612,792])
-chapter.drawText("1 Geometry",{x:40,y:730,size:17})
-chapter.drawText("1.1 Perspective",{x:40,y:670,size:12})
-chapter.drawText("2 Discussion",{x:40,y:440,size:17})
-await writeFile(".local/numbered.pdf",await numbered.save())
+const numbered = await PDFDocument.create();
+const chapter = numbered.addPage([612, 792]);
+chapter.drawText("1 Geometry", { x: 40, y: 730, size: 17 });
+chapter.drawText("1.1 Perspective", { x: 40, y: 670, size: 12 });
+chapter.drawText("2 Discussion", { x: 40, y: 440, size: 17 });
+await writeFile(".local/numbered.pdf", await numbered.save());

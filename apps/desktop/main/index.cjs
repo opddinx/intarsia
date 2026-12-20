@@ -120,7 +120,7 @@ app.whenReady().then(() => {
   }
   const anchors = require("./anchors.cjs");
   if (version < 3) anchors.migrate(db);
-  db.exec("CREATE TABLE IF NOT EXISTS imported_pdfs(id TEXT PRIMARY KEY)")
+  db.exec("CREATE TABLE IF NOT EXISTS imported_pdfs(id TEXT PRIMARY KEY)");
   const dir = app.getPath("userData");
   ipcMain.handle("read", async (e, id) => {
     trusted(e);
@@ -128,9 +128,15 @@ app.whenReady().then(() => {
     if (/^[a-f0-9]{64}$/.test(id))
       return new Uint8Array(await fs.readFile(path.join(dir, id + ".pdf")));
     if (
-      !["layout", "notes", "turns", "widgets", "edges", "preferences","catalog"].includes(
-        id,
-      )
+      ![
+        "layout",
+        "notes",
+        "turns",
+        "widgets",
+        "edges",
+        "preferences",
+        "catalog",
+      ].includes(id)
     )
       throw Error("権限外の資料またはセッション");
     return JSON.parse(
@@ -138,14 +144,20 @@ app.whenReady().then(() => {
         "null",
     );
   });
-  let purging=false;
+  let purging = false;
   ipcMain.handle("write", (e, id, value) => {
-    if(purging)throw Error("削除中");
+    if (purging) throw Error("削除中");
     trusted(e);
     if (
-      !["layout", "notes", "turns", "widgets", "edges", "preferences","catalog"].includes(
-        id,
-      ) ||
+      ![
+        "layout",
+        "notes",
+        "turns",
+        "widgets",
+        "edges",
+        "preferences",
+        "catalog",
+      ].includes(id) ||
       typeof value !== "string" ||
       value.length > 32000000
     )
@@ -170,17 +182,31 @@ app.whenReady().then(() => {
       path.join(dest, "records.json"),
       JSON.stringify(records, null, 2),
     );
-    const {WidgetHistory}=await import("../../../packages/widgets/revisions.mjs")
-    const figures=[]
-    for(const widget of records.widgets||[]){
-      const artifacts=[]
-      for(const source of widget.versions){
-        try{artifacts.push((await new WidgetHistory().stage(source)).artifact)}
-        catch{artifacts.push(null)}
+    const { WidgetHistory } = await import(
+      "../../../packages/widgets/revisions.mjs"
+    );
+    const figures = [];
+    for (const widget of records.widgets || []) {
+      const artifacts = [];
+      for (const source of widget.versions) {
+        try {
+          artifacts.push((await new WidgetHistory().stage(source)).artifact);
+        } catch {
+          artifacts.push(null);
+        }
       }
-      figures.push({...widget,artifacts,instances:(records.notes||[]).filter(n=>n.figure?.id===widget.id).map(n=>n.figure)})
+      figures.push({
+        ...widget,
+        artifacts,
+        instances: (records.notes || [])
+          .filter((n) => n.figure?.id === widget.id)
+          .map((n) => n.figure),
+      });
     }
-    await fs.writeFile(path.join(dest,"figures.json"),JSON.stringify({format:"intarsia-figures-v1",figures}))
+    await fs.writeFile(
+      path.join(dest, "figures.json"),
+      JSON.stringify({ format: "intarsia-figures-v1", figures }),
+    );
     const markdown = (records.notes || [])
       .filter((n) => !n.deleted)
       .map((n) =>
@@ -189,7 +215,7 @@ app.whenReady().then(() => {
           ...n.refs.map(
             (a) =>
               "> " +
-              (a.excerpt||a.exact).replaceAll("\n", "\n> ") +
+              (a.excerpt || a.exact).replaceAll("\n", "\n> ") +
               "\n\n" +
               (a.url || a.doc.name) +
               (a.page ? " p." + a.page : ""),
@@ -203,27 +229,67 @@ app.whenReady().then(() => {
         await fs.copyFile(path.join(dir, name), path.join(dest, name));
     return true;
   });
-  ipcMain.handle("purge",async e=>{
-    trusted(e)
-    if(task||purging)return false
-    const answer=await dialog.showMessageBox(win,{type:"warning",message:"このライブラリを完全に削除しますか？",detail:"資料の保存コピー、メモ、回答、図、設定を削除して終了します。原本、別のバックアップとWebサイトのデータは残ります。",buttons:["取消","完全に削除"],defaultId:0,cancelId:0})
-    if(answer.response!==1||task||purging)return false
-    purging=true
-    try{
-      destroy()
-      const ids=new Set(db.prepare("SELECT id FROM imported_pdfs UNION SELECT documentId AS id FROM anchors").all().map(r=>r.id))
-      for(const doc of JSON.parse(db.prepare("SELECT value FROM records WHERE id='layout'").get()?.value||"{}").docs||[])ids.add(doc.id)
-      const files=(await fs.readdir(dir)).filter(n=>/^[a-f0-9]{64}\.pdf$/.test(n)&&ids.has(n.slice(0,64)))
-      for(const file of files){
-        const data=await fs.readFile(path.join(dir,file))
-        if(require("node:crypto").createHash("sha256").update(data).digest("hex")+".pdf"===file)await fs.unlink(path.join(dir,file))
+  ipcMain.handle("purge", async (e) => {
+    trusted(e);
+    if (task || purging) return false;
+    const answer = await dialog.showMessageBox(win, {
+      type: "warning",
+      message: "このライブラリを完全に削除しますか？",
+      detail:
+        "資料の保存コピー、メモ、回答、図、設定を削除して終了します。原本、別のバックアップとWebサイトのデータは残ります。",
+      buttons: ["取消", "完全に削除"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (answer.response !== 1 || task || purging) return false;
+    purging = true;
+    try {
+      destroy();
+      const ids = new Set(
+        db
+          .prepare(
+            "SELECT id FROM imported_pdfs UNION SELECT documentId AS id FROM anchors",
+          )
+          .all()
+          .map((r) => r.id),
+      );
+      for (const doc of JSON.parse(
+        db.prepare("SELECT value FROM records WHERE id='layout'").get()
+          ?.value || "{}",
+      ).docs || [])
+        ids.add(doc.id);
+      const files = (await fs.readdir(dir)).filter(
+        (n) => /^[a-f0-9]{64}\.pdf$/.test(n) && ids.has(n.slice(0, 64)),
+      );
+      for (const file of files) {
+        const data = await fs.readFile(path.join(dir, file));
+        if (
+          require("node:crypto")
+            .createHash("sha256")
+            .update(data)
+            .digest("hex") +
+            ".pdf" ===
+          file
+        )
+          await fs.unlink(path.join(dir, file));
       }
-      db.exec("PRAGMA secure_delete=ON;BEGIN IMMEDIATE;DELETE FROM imported_pdfs;DELETE FROM anchors;DELETE FROM assets;DELETE FROM records;DELETE FROM invalid_layout;COMMIT;VACUUM")
-      win.destroy()
-      return true
-    }catch(e){purging=false;throw e}
-  })
-  let preview, rendered;
+      db.exec(
+        "PRAGMA secure_delete=ON;BEGIN IMMEDIATE;DELETE FROM imported_pdfs;DELETE FROM anchors;DELETE FROM assets;DELETE FROM records;DELETE FROM invalid_layout;COMMIT;VACUUM",
+      );
+      win.destroy();
+      return true;
+    } catch (e) {
+      purging = false;
+      throw e;
+    }
+  });
+  let preview, rendered, bridgeBundle, compiled;
+  win.on("closed", () => {
+    compiled = undefined;
+    rendered = undefined;
+    bridgeBundle = undefined;
+    destroy();
+  });
   function destroy() {
     if (preview && !preview.isDestroyed()) preview.destroy();
   }
@@ -258,7 +324,9 @@ app.whenReady().then(() => {
     const { WidgetHistory, isolatedHtml } = await import(
       "../../../packages/widgets/revisions.mjs"
     );
-    const { artifact } = await new WidgetHistory().stage(source);
+    if (!compiled || compiled.source !== source)
+      compiled = await new WidgetHistory().stage(source);
+    const { artifact } = compiled;
     const partition = session.fromPartition("isolated-figure");
     partition.setPermissionRequestHandler((_w, _p, cb) => cb(false));
     partition.setPermissionCheckHandler(() => false);
@@ -290,11 +358,11 @@ app.whenReady().then(() => {
       if (!w.isDestroyed()) w.destroy();
     });
     rendered = { source, input, image };
-    const [client, host] = await Promise.all(
+    const [client, host] = await (bridgeBundle ??= Promise.all(
       ["client", "host"].map((name) =>
         fs.readFile(path.join(root, "dist", "bridge", name + ".js"), "utf8"),
       ),
-    );
+    ));
     const html = isolatedHtml(
       client + "\n;window.mountFigure(()=>{\n" + artifact + "\n});",
     );
@@ -449,7 +517,7 @@ app.whenReady().then(() => {
       .digest("hex");
     await fs.writeFile(path.join(dir, id + ".tmp"), data);
     await fs.rename(path.join(dir, id + ".tmp"), path.join(dir, id + ".pdf"));
-    db.prepare("INSERT OR IGNORE INTO imported_pdfs VALUES(?)").run(id)
+    db.prepare("INSERT OR IGNORE INTO imported_pdfs VALUES(?)").run(id);
     return { id, name };
   }
   ipcMain.handle("reveal", async (e, a) => {
