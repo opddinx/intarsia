@@ -32,6 +32,7 @@ type Anchor = {
   rects?: Record<string, any[]>;
   image?: string;
   original?: Anchor;
+  previous?: Anchor;
   links?: { title: string; url: string }[];
   excerpt?: string;
   prefix?: string;
@@ -93,6 +94,7 @@ function App() {
   const [notes, N] = useState(initial),
     [editing, B] = useState(""),
     [status, T] = useState("");
+  const [repair, setRepair] = useState<{ note: string; ref: string }>();
   const active = notes.find((n) => n.id === editing);
   function selectedAnswer(id: string) {
     const selection = getSelection(),
@@ -131,7 +133,8 @@ function App() {
     if (active?.refs.some((r) => r.id === a.id)) B(active.id);
     P(true);
     if (a.doc.url) {
-      if (!(await api.reveal(a))) E("位置を選び直してください");
+      if (a.image || !(await api.reveal(a).catch(() => false)))
+        E("位置を選び直してください");
       else E("");
       return;
     }
@@ -458,6 +461,7 @@ function App() {
   }, [position.page, id]);
   function pick(s: any) {
     if (current.current !== doc?.id) return;
+    if (repair) B(repair.note);
     E("");
     A({ capturedAt: Date.now(), ...s, id: crypto.randomUUID(), doc });
     P(true);
@@ -1581,22 +1585,92 @@ function App() {
                           元の引用　{a.original.exact}
                         </small>
                       )}
-                      {a.doc.url && sel?.doc.url && sel.id !== a.id && (
+                      {a.original?.image && (
+                        <img
+                          width="160"
+                          alt="元の切り抜き"
+                          src={a.original.image}
+                        />
+                      )}
+                      {a.previous && (
                         <button
                           onClick={() =>
                             save({
                               ...active,
                               refs: active.refs.map((r) =>
-                                r.id === a.id
-                                  ? { ...sel, original: r.original || r }
-                                  : r,
+                                r.id === a.id ? a.previous! : r,
                               ),
                             })
                           }
                         >
-                          ここに再接続
+                          再接続を戻す
                         </button>
                       )}
+                      {!a.doc.url && (
+                        <button
+                          onClick={async () => {
+                            const file = await api.openPdf().catch(() => null);
+                            if (!file) return;
+                            if (file.id !== a.doc.id) {
+                              E(
+                                "版が異なります。資料を開き直して位置を選んでください",
+                              );
+                              return;
+                            }
+                            E("");
+                            const d = { ...(docs.find(doc=>doc.id===a.doc.id)??a.doc), name: file.name };
+                            update(d);
+                            save({
+                              ...active,
+                              refs: active.refs.map((r) =>
+                                r.id === a.id ? { ...r, doc: d } : r,
+                              ),
+                            });
+                          }}
+                        >
+                          移動したPDFを指定
+                        </button>
+                      )}
+                      <button
+                        aria-pressed={repair?.ref === a.id}
+                        onClick={() =>
+                          setRepair(
+                            repair?.ref === a.id
+                              ? undefined
+                              : { note: active.id, ref: a.id },
+                          )
+                        }
+                      >
+                        {repair?.ref === a.id
+                          ? "再接続を中止"
+                          : "位置を選び直す"}
+                      </button>
+                      {sel &&
+                        (repair
+                          ? repair.ref === a.id
+                          : a.doc.url && sel.doc.url) &&
+                        sel.id !== a.id &&
+                        !active.refs.some((x) => x.id === sel.id) && (
+                          <button
+                            onClick={() => {
+                              save({
+                                ...active,
+                                refs: active.refs.map((r) =>
+                                  r.id === a.id
+                                    ? {
+                                        ...sel,
+                                        original: r.original || r,
+                                        previous: {...r,original:undefined},
+                                      }
+                                    : r,
+                                ),
+                              });
+                              setRepair(undefined);
+                            }}
+                          >
+                            ここに再接続
+                          </button>
+                        )}
                       {active.refs.length > 1 && (
                         <button
                           aria-label={"参照解除 " + a.exact.slice(0, 40)}

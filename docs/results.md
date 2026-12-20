@@ -108,3 +108,7 @@ Windows node scripts/smoke.mjs --notes で[同じ位置の2件](evidence/notes.p
 ### 2.3
 
 Windows node scripts/smoke.mjs --excerpt。リンク付きの式を同じメモへ追加し、[式だけを部分引用](evidence/excerpt.png)して保存値、見出し経路とリンクを照合。原文全体への復帰と参照解除も確認。T02/T08の画像と混在メモ、2.1の復旧試験と併用。保存中の古い完了通知で最新の未保存表示を上書きしない。
+
+### 2.4
+
+Windows node scripts/smoke.mjs --repair。別PDFを拒否し、同じ内容で名前と場所が異なるPDFを指定。画像と現行の回転を保持し復元後も(37,53)–(290,73)。T04で重複、消失、段落への再接続と元引用を確認。切断時は保存抜粋から位置の選び直しを開始できる。

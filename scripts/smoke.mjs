@@ -888,6 +888,31 @@ try {
   }
   await page.getByText("選択を追加").click();
   await page.getByText("保存済み").waitFor();
+  if (process.argv.includes("--repair")) {
+    const moved = resolve(profile, "moved.pdf");
+    await writeFile(moved, await readFile("tests/fixtures/projection.pdf"));
+    const choose = (file) =>
+      app.evaluate(({ dialog }, file) => {
+        dialog.showOpenDialog = async () => ({
+          canceled: false,
+          filePaths: [file],
+        });
+      }, file);
+    await choose(resolve(".local/citing.pdf"));
+    await page.getByText("移動したPDFを指定").click();
+    await page.getByText(/版が異なります/).waitFor();
+    await choose(moved);
+    await page.getByText("移動したPDFを指定").click();
+    await page.getByText("moved.pdf p.1").waitFor();
+    const ref = (
+      await page.evaluate(() => window.host.read("notes"))
+    )[0].refs.at(-1);
+    assert.equal(ref.doc.name, "moved.pdf");
+    assert.ok(ref.image.startsWith("data:image/png"));
+    await choose(resolve("tests/fixtures/projection.pdf"));
+    await page.getByText("移動したPDFを指定").click();
+    console.log("repair PASS");
+  }
   if (process.argv.includes("--notes")) {
     const click = (name) =>
       page.getByText(name, { exact: true }).first().click();
