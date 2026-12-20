@@ -337,3 +337,27 @@ button.internal:hover {
   background: #17665e22;
   outline: 1px solid #17665e;
 }
+.pdf-request {
+  position: fixed;
+  z-index: 99;
+  top: 82px;
+  left: 12%;
+  right: 12%;
+  color: inherit;
+  background: inherit;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #888;
+}
+.pdf-request span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.pdf-request button {
+  white-space: nowrap;
+}
+nav [role="alert"] {
+  flex-shrink: 0;
+}

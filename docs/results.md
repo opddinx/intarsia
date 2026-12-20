@@ -88,3 +88,7 @@ Windowsで node scripts/smoke.mjs --commands を実行。実記事側とホス�
 ### 1.2
 
 Windows node scripts/smoke.mjs --pdf-nav でFileを含むドロップイベントから3ページを開き、[全文検索の強調](evidence/pdf-search.png)、前の位置、内部リンク、戻る・進むの順に2→1→2→1→2を確認。ファイル選択、資料タブ、矩形と目次はT01/T02/T11。
+
+### 1.3
+
+Windows node scripts/smoke.mjs --links --public。HTTP接続を切断し再試行で復帰、ページ内検索1件、ネイティブクリックで[リンク先確認](evidence/pdf-link.png)後にpaper.pdfを別タブで描画。T03の公開URLも成功。PDF取込は拡張子.pdfの直接リンクを対象とし、Cookieやリダイレクトが必要な配信は対象外。

@@ -33,3 +33,17 @@ addEventListener("mouseup", () => {
     capturedAt: Date.now(),
   });
 });
+addEventListener(
+  "click",
+  (event) => {
+    if (!event.isTrusted || event.defaultPrevented) return;
+    const a = event.target.closest?.("a[href]");
+    if (!a || !/^https?:$/.test(a.protocol)) return;
+    const pdf = /\.pdf$/i.test(a.pathname);
+    if (!pdf && a.target !== "_blank" && !event.ctrlKey && !event.metaKey)
+      return;
+    event.preventDefault();
+    ipcRenderer.send("web:link", a.href, pdf);
+  },
+  true,
+);

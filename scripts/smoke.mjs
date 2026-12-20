@@ -10,7 +10,22 @@ const embedded = createServer((q, r) => {
   r.end('<body style="background:#008866">External frame</body>');
 }).listen(0, "127.0.0.1");
 await new Promise((r) => embedded.once("listening", r));
+let failed = false;
 const server = createServer(async (_q, res) => {
+  if (_q.url === "/retry" && !failed) {
+
+    res.destroy();
+    return;
+  }
+  if (_q.url === "/paper.pdf") {
+    res.setHeader("Content-Type", "application/pdf");
+    res.end(await readFile("tests/fixtures/projection.pdf"));
+    return;
+  }
+  if (_q.url === "/retry") {
+    res.end('<a href="/paper.pdf">Read paper</a>');
+    return;
+  }
   res.setHeader("Content-Type", "text/html");
   const article = await readFile("tests/fixtures/article.html", "utf8");
   res.end(
@@ -1175,6 +1190,52 @@ try {
     if (await library.locator('[aria-label="関係を変更"]').count())
       throw Error("deleted relation returned");
     console.log("T11 PASS");
+  }
+  if (process.argv.includes("--links")) {
+    await restored.getByText("＋", { exact: true }).click();
+    await restored
+      .getByLabel("URL", { exact: true })
+      .fill("http://127.0.0.1:" + server.address().port + "/retry");
+    await restored.locator("form button").click();
+    await restored.getByText("再試行",{exact:true}).waitFor({timeout:8000})
+    failed=true
+    await restored
+      .getByText("再試行", { exact: true })
+      .click({ timeout: 8000 });
+    await restored.waitForTimeout(700);
+    await app.evaluate(({webContents})=>{
+      const w=webContents.getAllWebContents().find(w=>w.getURL().endsWith("/retry"))
+      w.on("found-in-page",(_,result)=>{if(result.finalUpdate)w.matchCount=result.matches})
+    })
+    await restored.getByPlaceholder("検索",{exact:true}).fill("Read paper")
+    await restored.getByPlaceholder("検索",{exact:true}).press("Enter")
+    await restored.waitForTimeout(500)
+    assert.equal(await app.evaluate(({webContents})=>webContents.getAllWebContents().find(w=>w.getURL().endsWith("/retry")).matchCount),1)
+    await app.evaluate(async ({ webContents }) => {
+      const wc = webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().endsWith("/retry"));
+      const { x, y } = await wc.executeJavaScript(
+        "document.querySelector('a').getBoundingClientRect().toJSON()",
+      );
+      for (const type of ["mouseDown", "mouseUp"])
+        wc.sendInputEvent({
+          type,
+          x: Math.round(x + 3),
+          y: Math.round(y + 4),
+          button: "left",
+          clickCount: 1,
+        });
+    });
+    await restored.getByText("PDFを取り込む").waitFor({ timeout: 5000 });
+    await restored.screenshot({ path: "docs/evidence/pdf-link.png" });
+    await restored.getByText("PDFを取り込む").click();
+    await restored
+      .locator("header")
+      .getByText("paper.pdf")
+      .waitFor({ timeout: 5000 });
+    await restored.locator('[data-page="1"] img').first().waitFor();
+    console.log("Web PDF PASS");
   }
   if (process.argv.includes("--public")) {
     await restored.getByText("＋", { exact: true }).click();

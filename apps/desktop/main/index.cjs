@@ -512,7 +512,11 @@ app.whenReady().then(() => {
       win.contentView.addChildView(browser);
     }
     const wc = browser.webContents;
-    if (wc.getURL() !== parsed.href || wc.isCrashed())
+    if (
+      wc.getURL() !== parsed.href ||
+      wc.isCrashed() ||
+      wc.getURL().startsWith("chrome-error:")
+    )
       await wc.loadURL(parsed.href);
     return wc.getTitle();
   });
@@ -534,6 +538,45 @@ app.whenReady().then(() => {
       height: Math.max(0, Math.min(height, Math.round(b.height))),
     });
     browser.setVisible(true);
+  });
+  ipcMain.on("web:link", (event, url, pdf) => {
+    if (
+      !browser?.getVisible() ||
+      browser.webContents !== event.sender ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      return;
+    const u = URL.parse(url);
+    if (
+      u &&
+      ["http:", "https:"].includes(u.protocol) &&
+      !u.username &&
+      !u.password
+    )
+      win.webContents.send("link", u.href, pdf);
+  });
+  ipcMain.handle("pdf:fetch", async (event, url) => {
+    trusted(event);
+    const u = new URL(url);
+    if (!["http:", "https:"].includes(u.protocol) || u.username || u.password)
+      throw Error("DENIED");
+    const response = await fetch(u, {
+      credentials: "omit",
+      redirect: "error",
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!response.ok) throw Error("HTTP " + response.status);
+    let size = 0;
+    const chunks = [];
+    for await (const chunk of response.body) {
+      if ((size += chunk.length) > 100 * 1024 * 1024)
+        throw Error("PDF exceeds 100 MB");
+      chunks.push(chunk);
+    }
+    return importPdf(
+      path.basename(decodeURIComponent(u.pathname)) || "document.pdf",
+      Buffer.concat(chunks),
+    );
   });
   ipcMain.on("web:selection", (e, s) => {
     if (

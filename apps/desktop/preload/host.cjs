@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld("host", {
   write: (id, v) => ipcRenderer.invoke("write", id, JSON.stringify(v)),
   location: (fn) => ipcRenderer.on("location", (_, url, id) => fn(url, id)),
   importPdf: (name, bytes) => ipcRenderer.invoke("pdf:import", name, bytes),
+  link: (fn) => ipcRenderer.on("link", (_, url, pdf) => fn(url, pdf)),
+  fetchPdf: (url) => ipcRenderer.invoke("pdf:fetch", url),
   openPdf: () => ipcRenderer.invoke("pdf:open"),
   closeWeb: (id) => ipcRenderer.send("web:close", id),
   openWeb: (url, id) => ipcRenderer.invoke("web:open", url, id),

@@ -18,6 +18,7 @@ type Doc = {
   rotation?: number;
   id: string;
   name: string;
+  sourceUrl?: string;
   url?: string;
   page: number;
   zoom: number;
@@ -73,6 +74,7 @@ type Preferences = {
 const defaults: Preferences = { language: "", prompts: actions, hidden: [] };
 const preferences: Preferences = (await api.read("preferences")) || defaults;
 function App() {
+  const [remote, setRemote] = useState("");
   const [palette, command] = useState<string | null>(null);
   const [cursor, moveCursor] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -410,6 +412,8 @@ function App() {
     D((ds) => [d, ...ds.filter((x) => x.id !== d.id)]);
   }
   async function open(d?: Doc) {
+    setRemote("");
+    E("");
     setCrop(false);
     setSplit("");
     setPosition({ page: 1, total: 0 });
@@ -480,6 +484,17 @@ function App() {
   useEffect(() => {
     open(saved?.docs?.find((x: Doc) => x.id === saved.id));
     if (saved?.selection?.doc.id === saved?.id) A(saved?.selection);
+    api.link((url: string, pdf: boolean) => {
+      if (pdf) setRemote(url);
+      else
+        open({
+          id: crypto.randomUUID(),
+          url,
+          name: new URL(url).hostname,
+          page: 1,
+          zoom: 1,
+        });
+    });
     api.location((url: string, tab: string) => {
       if (current.current === tab) {
         U(url);
@@ -533,7 +548,7 @@ function App() {
     const sync = () => {
       const { x, y, width, height } = node.getBoundingClientRect();
       api.bounds(
-        doc?.url && !shot && palette === null && width
+        doc?.url && !shot && !remote && palette === null && width
           ? { id: doc.id, x, y, width, height }
           : null,
       );
@@ -542,7 +557,7 @@ function App() {
     ro.observe(node);
     sync();
     return () => ro.disconnect();
-  }, [doc, error, side, panel, shot, split, palette]);
+  }, [doc, error, side, panel, shot, split, palette, remote]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (e.isComposing) return;
@@ -865,8 +880,40 @@ function App() {
             )}
           </>
         ) : null}
-        {error && <span role="alert">{error}</span>}
+        {error && (
+          <span role="alert">
+            {error}
+            {doc?.url && (
+              <button
+                onClick={() => {
+                  api.closeWeb(doc.id);
+                  open(doc);
+                }}
+              >
+                再試行
+              </button>
+            )}
+          </span>
+        )}
       </nav>
+      {remote && (
+        <div className="pdf-request">
+          <span title={remote}>{remote}</span>
+          <button
+            onClick={async () => {
+              try {
+                const p = await api.fetchPdf(remote);
+                await open({ ...p, page: 1, zoom: 1, sourceUrl: remote });
+              } catch {
+                E("PDFを取得できません");
+              }
+            }}
+          >
+            PDFを取り込む
+          </button>
+          <button onClick={() => setRemote("")}>取消</button>
+        </div>
+      )}
       <main>
         {side && (
           <section className="library">
