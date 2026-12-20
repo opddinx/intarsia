@@ -76,3 +76,7 @@ Windows、100%、3ページ、各1回。node scripts/pdf-compare.mjs は先行�
 ### 0.3
 
 Windowsで node scripts/dock.mjs を実行。比較用にDockview 8.11.1を実ホストで起動。横分割と幅712→512px、モーダルと別タブでネイティブ面の可視・フォーカスが共にfalse。復帰とSPA移動後に左段2番目のJをDOM Rangeで取得しURLを確認。製品の自由配置とは別試験。
+
+### 0.4
+
+node --test tests/agent.test.mjs は認証不要の別プロセスで同じACPクライアントに画像・本文、別セッション拒否、単発許可、再利用拒否、取消を通した。node scripts/scope.mjs --live で実Codexが許可抜粋の前文からcyanを取得。実テキストと取消はT05、画像はT07、範囲外拒否はT09参照。

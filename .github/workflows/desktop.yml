@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
       - run: npm run fixtures
       - run: npm run typecheck
-      - run: node --test tests/quote.test.mjs tests/widget.test.mjs
+      - run: node --test tests/quote.test.mjs tests/widget.test.mjs tests/agent.test.mjs
       - run: node scripts/scope.mjs
       - run: npm run build
       - run: node scripts/recovery.mjs

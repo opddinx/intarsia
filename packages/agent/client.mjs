@@ -3,9 +3,14 @@ import { spawn } from "node:child_process";
 import { Readable, Writable } from "node:stream";
 import { client, ndJsonStream } from "@agentclientprotocol/sdk";
 import { mkdir } from "node:fs/promises";
-export async function connectAgent(cwd, onText = () => {}, mcpServers = []) {
+export async function connectAgent(
+  cwd,
+  onText = () => {},
+  mcpServers = [],
+  launch = spawn,
+) {
   await mkdir(cwd, { recursive: true });
-  const child = spawn(
+  const child = launch(
     process.execPath,
     [createRequire(import.meta.url).resolve("@agentclientprotocol/codex-acp")],
     {
