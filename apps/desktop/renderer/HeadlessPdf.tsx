@@ -38,18 +38,18 @@ function Crop({
 }) {
   const start = React.useRef([0, 0]);
   const box = React.useRef<HTMLDivElement>(null);
-  function localPoint(e:React.PointerEvent<HTMLDivElement>){
-    const node=e.currentTarget
-    const r=node.getBoundingClientRect()
-    const layer=node.closest("[data-page]")!.parentElement!
-    const matrix=new DOMMatrixReadOnly(getComputedStyle(layer).transform)
-    const x=Math.max(0,Math.min(r.width,e.clientX-r.left))
-    const y=Math.max(0,Math.min(r.height,e.clientY-r.top))
-    const point=matrix.inverse().transformPoint(new DOMPoint(x,y))
-    return [point.x,point.y]
+  function localPoint(e: React.PointerEvent<HTMLDivElement>) {
+    const node = e.currentTarget;
+    const r = node.getBoundingClientRect();
+    const layer = node.closest("[data-page]")!.parentElement!;
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(layer).transform);
+    const x = Math.max(0, Math.min(r.width, e.clientX - r.left));
+    const y = Math.max(0, Math.min(r.height, e.clientY - r.top));
+    const point = matrix.inverse().transformPoint(new DOMPoint(x, y));
+    return [point.x, point.y];
   }
   function bounds(e: React.PointerEvent<HTMLDivElement>) {
-    const [x,y]=localPoint(e)
+    const [x, y] = localPoint(e);
     const [a, b] = start.current;
     return {
       left: Math.min(a, x),
@@ -92,13 +92,17 @@ function Crop({
         const c = document.createElement("canvas");
         const sx = img.naturalWidth / e.currentTarget.clientWidth,
           sy = img.naturalHeight / e.currentTarget.clientHeight;
-        const x0=Math.ceil(left*sx),y0=Math.ceil(top*sy)
-        c.width = Math.max(0,Math.floor((left+width)*sx)-x0);
-        c.height = Math.max(0,Math.floor((top+height)*sy)-y0);
-        if(!c.width||!c.height)return
+        const x0 = Math.ceil(left * sx),
+          y0 = Math.ceil(top * sy);
+        c.width = Math.max(0, Math.floor((left + width) * sx) - x0);
+        c.height = Math.max(0, Math.floor((top + height) * sy) - y0);
+        if (!c.width || !c.height) return;
         c.getContext("2d")!.drawImage(
           img,
-          x0,y0,c.width,c.height,
+          x0,
+          y0,
+          c.width,
+          c.height,
           0,
           0,
           c.width,
@@ -146,7 +150,7 @@ export function HeadlessPdf({
   select,
   crop,
 }: {
-  onPage?:(page:number,total:number)=>void;
+  onPage?: (page: number, total: number) => void;
   outline?: (items: any[]) => void;
   jump?: React.MutableRefObject<any>;
   restoreY?: number;
@@ -223,7 +227,13 @@ export function HeadlessPdf({
   return (
     <EmbedPDF
       onInitialized={async (registry) => {
-        if(onPage)registry.getPlugin("scroll")?.provides?.().onPageChange(({pageNumber,totalPages}:any)=>{if(alive.current)onPage(pageNumber,totalPages)})
+        if (onPage)
+          registry
+            .getPlugin("scroll")
+            ?.provides?.()
+            .onPageChange(({ pageNumber, totalPages }: any) => {
+              if (alive.current) onPage(pageNumber, totalPages);
+            });
         if (jump)
           jump.current = (pageNumber: number) =>
             registry

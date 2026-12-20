@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { Readable, Writable } from "node:stream";
 import { client, ndJsonStream } from "@agentclientprotocol/sdk";
 import { mkdir } from "node:fs/promises";
-export async function connectAgent(cwd, onText = () => {},mcpServers=[]) {
+export async function connectAgent(cwd, onText = () => {}, mcpServers = []) {
   await mkdir(cwd, { recursive: true });
   const child = spawn(
     process.execPath,
@@ -26,22 +26,47 @@ export async function connectAgent(cwd, onText = () => {},mcpServers=[]) {
     },
   );
   child.stderr.resume();
-  let output = "",activeSession
-  const allowed=new Set()
-  const tools=new Set(['context_get','document_read','document_outline','document_search','reader_reveal','note_save'])
+  let output = "",
+    activeSession;
+  const allowed = new Set();
+  const tools = new Set([
+    "context_get",
+    "document_read",
+    "document_outline",
+    "document_search",
+    "reader_reveal",
+    "note_save",
+  ]);
   const api = client({ name: "intarsia", version: "0.1.0" })
-    .onRequest("session/request_permission", ({params}) => {
-      if(activeSession&&params.sessionId===activeSession&&allowed.delete(params.toolCall.toolCallId)){
-        const option=params.options.find(o=>o.kind==="allow_once")
-        if(option)return {outcome:{outcome:'selected',optionId:option.optionId}}
+    .onRequest("session/request_permission", ({ params }) => {
+      if (
+        activeSession &&
+        params.sessionId === activeSession &&
+        allowed.delete(params.toolCall.toolCallId)
+      ) {
+        const option = params.options.find((o) => o.kind === "allow_once");
+        if (option)
+          return {
+            outcome: { outcome: "selected", optionId: option.optionId },
+          };
       }
-      return {outcome:{outcome:"cancelled"}}
+      return { outcome: { outcome: "cancelled" } };
     })
     .onNotification("session/update", ({ params }) => {
-      const u=params.update
-      if(!activeSession||params.sessionId!==activeSession)return
-      if(u.sessionUpdate==='tool_call'&&u._meta?.is_mcp_tool_call===true&&mcpServers.some(s=>s.name===u.rawInput?.server)&&tools.has(u.rawInput.tool))allowed.add(u.toolCallId)
-      if(u.sessionUpdate==='tool_call_update'&&['completed','failed'].includes(u.status))allowed.delete(u.toolCallId)
+      const u = params.update;
+      if (!activeSession || params.sessionId !== activeSession) return;
+      if (
+        u.sessionUpdate === "tool_call" &&
+        u._meta?.is_mcp_tool_call === true &&
+        mcpServers.some((s) => s.name === u.rawInput?.server) &&
+        tools.has(u.rawInput.tool)
+      )
+        allowed.add(u.toolCallId);
+      if (
+        u.sessionUpdate === "tool_call_update" &&
+        ["completed", "failed"].includes(u.status)
+      )
+        allowed.delete(u.toolCallId);
       if (
         u.sessionUpdate === "agent_message_chunk" &&
         u.content.type === "text"
@@ -67,12 +92,12 @@ export async function connectAgent(cwd, onText = () => {},mcpServers=[]) {
       cwd,
       mcpServers,
     });
-    activeSession=session.sessionId
+    activeSession = session.sessionId;
     return {
       capabilities,
-      async prompt(text, images = [], onSend=()=>{}) {
+      async prompt(text, images = [], onSend = () => {}) {
         output = "";
-        const payload={
+        const payload = {
           sessionId: session.sessionId,
           prompt: [
             { type: "text", text },
@@ -84,7 +109,7 @@ export async function connectAgent(cwd, onText = () => {},mcpServers=[]) {
           ],
         };
         onSend(payload.prompt);
-        await connection.agent.request("session/prompt",payload);
+        await connection.agent.request("session/prompt", payload);
         if (!output.trim()) throw Error("応答なし");
         return output;
       },

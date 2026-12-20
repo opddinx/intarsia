@@ -243,8 +243,26 @@ nav:empty + main {
     color: #ffb4ab;
   }
 }
-.answer{overflow:auto;line-height:1.75}
-.answer td,.answer th{border:1px solid #8886;padding:4px 8px}
-.answer table{border-collapse:collapse}
-.answer pre{overflow:auto;padding:8px;background:#8881}
-.answer h1,.answer h2,.answer h3{font-size:16px;line-height:24px}
+.answer {
+  overflow: auto;
+  line-height: 1.75;
+}
+.answer td,
+.answer th {
+  border: 1px solid #8886;
+  padding: 4px 8px;
+}
+.answer table {
+  border-collapse: collapse;
+}
+.answer pre {
+  overflow: auto;
+  padding: 8px;
+  background: #8881;
+}
+.answer h1,
+.answer h2,
+.answer h3 {
+  font-size: 16px;
+  line-height: 24px;
+}

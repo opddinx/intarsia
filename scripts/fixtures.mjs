@@ -8,7 +8,8 @@ import {
 import { writeFile, mkdir, readFile } from "node:fs/promises";
 await mkdir("tests/fixtures", { recursive: true });
 const pdf = await PDFDocument.create();
-pdf.setCreationDate(new Date("2026-01-01Z"));pdf.setModificationDate(new Date("2026-01-01Z"));
+pdf.setCreationDate(new Date("2026-01-01Z"));
+pdf.setModificationDate(new Date("2026-01-01Z"));
 const font = await pdf.embedFont(StandardFonts.Helvetica);
 for (let p = 0; p < 3; p++) {
   const page = pdf.addPage([612, 792]);
@@ -34,10 +35,22 @@ for (let p = 0; p < 3; p++) {
         { x: 40 + col * 285, y: 700 - line * 22, size: 11, font },
       );
 }
-const first=pdf.getPage(0)
-first.drawEllipse({x:95,y:95,xScale:42,yScale:21})
-first.drawText("Fig. 1 - next page",{x:42,y:47,size:11,font})
-first.node.set(PDFName.of("Annots"),pdf.context.obj([pdf.context.register(pdf.context.obj({Type:"Annot",Subtype:"Link",Rect:[40,40,145,64],Dest:[pdf.getPage(1).ref,"Fit"]}))]))
+const first = pdf.getPage(0);
+first.drawEllipse({ x: 95, y: 95, xScale: 42, yScale: 21 });
+first.drawText("Fig. 1 - next page", { x: 42, y: 47, size: 11, font });
+first.node.set(
+  PDFName.of("Annots"),
+  pdf.context.obj([
+    pdf.context.register(
+      pdf.context.obj({
+        Type: "Annot",
+        Subtype: "Link",
+        Rect: [40, 40, 145, 64],
+        Dest: [pdf.getPage(1).ref, "Fit"],
+      }),
+    ),
+  ]),
+);
 await writeFile("tests/fixtures/projection.pdf", await pdf.save());
 await writeFile(
   "tests/fixtures/article.html",

@@ -38,12 +38,36 @@ app.whenReady().then(() => {
     .prepare("SELECT value FROM records WHERE id='layout'")
     .get();
   if (layout) {
-    let library=[];
+    let library = [];
     try {
       const state = JSON.parse(layout.value);
-      if(Array.isArray(state?.docs))library=state.docs.filter(d=>d&&typeof d.name==="string"&&typeof d.id==="string"&&(!d.url?/^[a-f0-9]{64}$/.test(d.id):typeof d.url==="string"&&/^https?:/.test(d.url))).map(d=>({id:d.id,name:d.name,url:d.url,outline:Array.isArray(d.outline)?d.outline.filter(o=>typeof o?.title==="string"&&Number.isInteger(o.page)):undefined,page:1,zoom:1}))
+      if (Array.isArray(state?.docs))
+        library = state.docs
+          .filter(
+            (d) =>
+              d &&
+              typeof d.name === "string" &&
+              typeof d.id === "string" &&
+              (!d.url
+                ? /^[a-f0-9]{64}$/.test(d.id)
+                : typeof d.url === "string" && /^https?:/.test(d.url)),
+          )
+          .map((d) => ({
+            id: d.id,
+            name: d.name,
+            url: d.url,
+            outline: Array.isArray(d.outline)
+              ? d.outline.filter(
+                  (o) =>
+                    typeof o?.title === "string" && Number.isInteger(o.page),
+                )
+              : undefined,
+            page: 1,
+            zoom: 1,
+          }));
       if (
-        process.argv.includes("--reset-layout") || library.length!==state.docs.length ||
+        process.argv.includes("--reset-layout") ||
+        library.length !== state.docs.length ||
         !Array.isArray(state.docs) ||
         state.docs.some(
           (d) =>
@@ -51,17 +75,30 @@ app.whenReady().then(() => {
             typeof d.id !== "string" ||
             typeof d.name !== "string" ||
             !(d.zoom > 0) ||
-            (d.outline && (!Array.isArray(d.outline)||d.outline.some(o=>typeof o?.title!=="string"||!Number.isInteger(o.page)))),
+            (d.outline &&
+              (!Array.isArray(d.outline) ||
+                d.outline.some(
+                  (o) =>
+                    typeof o?.title !== "string" || !Number.isInteger(o.page),
+                ))),
         ) ||
-        (state.selection && (!state.selection.doc||typeof state.selection.exact!=="string"||state.selection.rects&&Object.values(state.selection.rects).some(list=>!Array.isArray(list))))
+        (state.selection &&
+          (!state.selection.doc ||
+            typeof state.selection.exact !== "string" ||
+            (state.selection.rects &&
+              Object.values(state.selection.rects).some(
+                (list) => !Array.isArray(list),
+              ))))
       )
         throw Error("layout");
     } catch {
       db.exec(
         "BEGIN;INSERT INTO invalid_layout SELECT value FROM records WHERE id='layout';DELETE FROM records WHERE id='layout';",
       );
-      db.prepare("INSERT INTO records VALUES ('layout',?)").run(JSON.stringify({docs:library,id:"",offset:0}))
-      db.exec("COMMIT")
+      db.prepare("INSERT INTO records VALUES ('layout',?)").run(
+        JSON.stringify({ docs: library, id: "", offset: 0 }),
+      );
+      db.exec("COMMIT");
     }
   }
   const dir = app.getPath("userData");
@@ -135,13 +172,19 @@ app.whenReady().then(() => {
     trusted(e);
     destroy();
   });
-  ipcMain.handle("controls", async (e,source,input,image) => {
+  ipcMain.handle("controls", async (e, source, input, image) => {
     trusted(e);
     const frame =
       preview &&
       !preview.isDestroyed() &&
       preview.webContents.mainFrame.frames[0];
-    if (!frame||rendered?.source!==source||rendered?.input!==input||rendered?.image!==image)return null;
+    if (
+      !frame ||
+      rendered?.source !== source ||
+      rendered?.input !== input ||
+      rendered?.image !== image
+    )
+      return null;
     const values = await frame.executeJavaScript(
       "Array.from(document.querySelectorAll('input[type=range],input[type=checkbox]')).slice(0,64).map(el=>el.type==='range'?Number(el.value):el.checked)",
     );
@@ -151,7 +194,7 @@ app.whenReady().then(() => {
       ? values
       : [];
   });
-  ipcMain.handle("preview", async (e, source, input, controls = [],image) => {
+  ipcMain.handle("preview", async (e, source, input, controls = [], image) => {
     trusted(e);
     if (process.argv.includes("--safe-mode")) throw Error("拡張停止中");
     const { WidgetHistory, isolatedHtml } = await import(
@@ -188,10 +231,12 @@ app.whenReady().then(() => {
     w.on("unresponsive", () => {
       if (!w.isDestroyed()) w.destroy();
     });
-    rendered={source,input,image};
+    rendered = { source, input, image };
     const html = isolatedHtml(
       "window.selectionText=" +
-        JSON.stringify(input) + ";window.selectionImage="+JSON.stringify(image??null)+
+        JSON.stringify(input) +
+        ";window.selectionImage=" +
+        JSON.stringify(image ?? null) +
         ";\n" +
         source +
         "\n;queueMicrotask(()=>{const values=" +
@@ -207,7 +252,7 @@ app.whenReady().then(() => {
       .catch(() => {});
   });
   let task;
-  ipcMain.handle("ask", async (e, text, images, receipt=false,scopeRefs) => {
+  ipcMain.handle("ask", async (e, text, images, receipt = false, scopeRefs) => {
     trusted(e);
     if (
       task ||
@@ -223,13 +268,17 @@ app.whenReady().then(() => {
       const { connectAgent } = await import(
         "../../../packages/agent/client.mjs"
       );
-      if(receipt&&scopeRefs){
-        const {createScope}=await import("../../../packages/agent/scope.mjs")
-        ticket.scope=await createScope(scopeRefs)
-        if(ticket.cancelled)throw Error("停止しました")
+      if (receipt && scopeRefs) {
+        const { createScope } = await import(
+          "../../../packages/agent/scope.mjs"
+        );
+        ticket.scope = await createScope(scopeRefs);
+        if (ticket.cancelled) throw Error("停止しました");
       }
       const agent = (ticket.agent = await connectAgent(
-        path.join(dir, "proposals"),undefined,ticket.scope?[ticket.scope.server]:[],
+        path.join(dir, "proposals"),
+        undefined,
+        ticket.scope ? [ticket.scope.server] : [],
       ));
       if (ticket.cancelled) throw Error("停止しました");
       if (
@@ -237,20 +286,34 @@ app.whenReady().then(() => {
         !agent.capabilities.agentCapabilities.promptCapabilities.image
       )
         throw Error("画像非対応");
-      let digest
-      const answer=await agent.prompt(text,images,blocks=>{if(receipt)digest=require("node:crypto").createHash("sha256").update(JSON.stringify(blocks)).digest("hex")})
-      if(ticket.cancelled)throw Error("停止しました")
-      return receipt?{answer,digest,calls:ticket.scope?.calls,proposals:ticket.scope?.proposals}:answer
+      let digest;
+      const answer = await agent.prompt(text, images, (blocks) => {
+        if (receipt)
+          digest = require("node:crypto")
+            .createHash("sha256")
+            .update(JSON.stringify(blocks))
+            .digest("hex");
+      });
+      if (ticket.cancelled) throw Error("停止しました");
+      return receipt
+        ? {
+            answer,
+            digest,
+            calls: ticket.scope?.calls,
+            proposals: ticket.scope?.proposals,
+          }
+        : answer;
     } finally {
-      ticket.agent?.close()
-      ticket.scope?.close()
+      ticket.agent?.close();
+      ticket.scope?.close();
       task = null;
     }
   });
   function stop() {
     if (task) {
       task.cancelled = true;
-      task.scope?.close();task.scope=null;
+      task.scope?.close();
+      task.scope = null;
       task.agent?.cancel().catch(() => {});
       task.agent?.close();
     }
@@ -259,10 +322,11 @@ app.whenReady().then(() => {
     trusted(e);
     stop();
   });
-  const views=new Map()
+  const views = new Map();
   win.on("closed", () => {
     stop();
-    for(const view of views.values())view.webContents.close();views.clear()
+    for (const view of views.values()) view.webContents.close();
+    views.clear();
   });
   win.loadFile(path.join(root, "dist/index.html"), {
     hash: process.argv.includes("--headless-pdf") ? "headless" : "",
@@ -304,7 +368,12 @@ app.whenReady().then(() => {
       "../../../packages/reader-web/quote.mjs"
     );
     const pos = resolveQuote(body, a, a);
-    if (pos.status !== "resolved" || wc!==browser?.webContents||wc.getURL() !== a.url) return false;
+    if (
+      pos.status !== "resolved" ||
+      wc !== browser?.webContents ||
+      wc.getURL() !== a.url
+    )
+      return false;
     return wc.executeJavaScript(`(()=>{
       const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),r=new Range()
       let n,k=0
@@ -313,7 +382,7 @@ app.whenReady().then(() => {
         if(k<=${pos.start}&&stop>${pos.start})r.setStart(n,${pos.start}-k)
         if(stop>=${pos.end}){r.setEnd(n,${pos.end}-k);
         if(r.toString()!==${JSON.stringify(a.exact)})return false
-        const headings=${JSON.stringify(a.headingPath||[])}
+        const headings=${JSON.stringify(a.headingPath || [])}
         if(headings.length){
           const actual=[]
           for(const h of document.querySelectorAll('h1,h2,h3,h4,h5,h6')){
@@ -348,13 +417,16 @@ app.whenReady().then(() => {
     if (browser.webContents.getURL() !== url) throw Error("changed");
     return image.toDataURL();
   });
-  ipcMain.on('web:close',(e,id)=>{
-    trusted(e);const view=views.get(id)
-    if(!view)return
-    if(browser===view)browser=null
-    views.delete(id);win.contentView.removeChildView(view);view.webContents.close()
-  })
-  ipcMain.handle("web:open", async (e, url,id) => {
+  ipcMain.on("web:close", (e, id) => {
+    trusted(e);
+    const view = views.get(id);
+    if (!view) return;
+    if (browser === view) browser = null;
+    views.delete(id);
+    win.contentView.removeChildView(view);
+    view.webContents.close();
+  });
+  ipcMain.handle("web:open", async (e, url, id) => {
     trusted(e);
     const parsed = new URL(url);
     if (
@@ -363,17 +435,18 @@ app.whenReady().then(() => {
       parsed.password
     )
       throw Error("DENIED");
-    if(typeof id!=='string')throw Error('Invalid tab')
-    if(browser&&browser!==views.get(id)){
-      if(browser.webContents.isFocused())win.webContents.focus()
-      browser.setVisible(false)
+    if (typeof id !== "string") throw Error("Invalid tab");
+    if (browser && browser !== views.get(id)) {
+      if (browser.webContents.isFocused()) win.webContents.focus();
+      browser.setVisible(false);
     }
-    browser=views.get(id)
+    browser = views.get(id);
     if (!browser) {
       const partition = session.fromPartition("persist:reading");
       partition.setPermissionRequestHandler((_w, _p, cb) => cb(false));
       partition.setPermissionCheckHandler(() => false);
-      if(!partition.listenerCount("will-download"))partition.on("will-download", (e) => e.preventDefault());
+      if (!partition.listenerCount("will-download"))
+        partition.on("will-download", (e) => e.preventDefault());
       browser = new WebContentsView({
         webPreferences: {
           session: partition,
@@ -388,22 +461,26 @@ app.whenReady().then(() => {
         if (!/^https?:/.test(u)) e.preventDefault();
       });
       browser.setVisible(false);
-      views.set(id,browser)
-      const view=browser
+      views.set(id, browser);
+      const view = browser;
       for (const event of ["did-navigate", "did-navigate-in-page"])
-        browser.webContents.on(event, () =>
-          !win.isDestroyed()&&win.webContents.send("location",view.webContents.getURL(),id),
+        browser.webContents.on(
+          event,
+          () =>
+            !win.isDestroyed() &&
+            win.webContents.send("location", view.webContents.getURL(), id),
         );
       win.contentView.addChildView(browser);
     }
-    const wc=browser.webContents
-    if(wc.getURL()!==parsed.href||wc.isCrashed())await wc.loadURL(parsed.href)
+    const wc = browser.webContents;
+    if (wc.getURL() !== parsed.href || wc.isCrashed())
+      await wc.loadURL(parsed.href);
     return wc.getTitle();
   });
   ipcMain.on("web:bounds", (e, b) => {
     trusted(e);
     if (!browser) return;
-    if (b&&views.get(b.id)!==browser)return
+    if (b && views.get(b.id) !== browser) return;
     if (!b) {
       if (browser.webContents.isFocused()) win.webContents.focus();
       browser.setVisible(false);
@@ -421,13 +498,15 @@ app.whenReady().then(() => {
   });
   ipcMain.on("web:selection", (e, s) => {
     if (
-      !browser?.getVisible()||e.sender !== browser?.webContents ||
+      !browser?.getVisible() ||
+      e.sender !== browser?.webContents ||
       e.senderFrame !== browser.webContents.mainFrame
     )
       return;
     if (typeof s?.exact !== "string" || s.exact.length > 16000) return;
     win.webContents.send("selection", {
-      ...s, tab:[...views].find(([,v])=>v===browser)?.[0],
+      ...s,
+      tab: [...views].find(([, v]) => v === browser)?.[0],
       url: e.sender.getURL(),
       kind: "web",
     });

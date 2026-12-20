@@ -18,7 +18,8 @@ for (const file of [
   "apps/desktop/preload",
   "dist",
   "package.json",
-  "packages/agent/client.mjs","packages/agent/scope.mjs",
+  "packages/agent/client.mjs",
+  "packages/agent/scope.mjs",
   "packages/widgets/revisions.mjs",
   "packages/reader-web/quote.mjs",
   "THIRD_PARTY_NOTICES.md",
@@ -52,7 +53,9 @@ async function include(name, base = "", optional = false) {
 for (const name of [
   "@agentclientprotocol/codex-acp",
   "@agentclientprotocol/sdk",
-  "esbuild","zod","@modelcontextprotocol/sdk",
+  "esbuild",
+  "zod",
+  "@modelcontextprotocol/sdk",
 ])
   await include(name);
 const exe = join(
