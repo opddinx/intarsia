@@ -420,6 +420,7 @@ function App() {
     [split],
   );
   const currentInit = useRef(false);
+  const [indexByDoc,indexDoc]=useState<Record<string,Anchor[]>>({})
   const [from, setFrom] = useState<Anchor>();
   const [position, setPosition] = useState({ page: 1, total: 0 });
   const tools = useRef<any>(null);
@@ -1269,6 +1270,24 @@ function App() {
                 </button>
               </>
             )}
+            {doc&&!doc.url&&<>
+              <button onClick={async()=>{
+                try{
+                  const items=await tools.current.scan()
+                  indexDoc(prev=>({...prev,[doc.id]:items.map((item:any)=>({...item,doc,id:crypto.randomUUID()}))}))
+                }catch{E("資料の読み込み後に再試行してください")}
+              }}>参照候補を抽出</button>
+              {indexByDoc[id]&&<div className="references">
+                {indexByDoc[id].length===0&&<small>候補なし</small>}
+                {indexByDoc[id].map(a=>{
+                  const number=a.exact.match(/(?:eq\.?|式)\s*\(?(\d+)/i)?.[1]
+                  const targets=docs.filter(d=>d.id!==id&&a.exact.toLowerCase().includes(d.name.toLowerCase())).flatMap(d=>indexByDoc[d.id]||[]).filter(t=>!number||t.exact.includes("("+number+")"))
+                  return <div key={a.id}><button title={a.exact} onClick={()=>reveal(a)}>p.{a.page} {a.exact}</button>
+                    {targets.map(t=><button key={t.id} onClick={()=>link([...edges,{a,b:t,label:number?"式":"引用",confirmed:false}])} aria-label={"候補を結ぶ · "+t.doc.name+" p."+t.page} title={t.exact}>p.{t.page} に結ぶ · {t.doc.name}</button>)}
+                  </div>
+                })}
+              </div>}
+            </>}
             <h3>関係図</h3>
             {from && (
               <div>

@@ -152,3 +152,7 @@ Windows node scripts/library.mjsでURL、DOI、BibTeX、Zotero CSL JSONを[幾�
 ### 5.2
 
 Windows npm run fixtures と node scripts/library.mjs。埋込目次なしの[番号付き章節](evidence/tree.png)で12ptの1.1を章1の子として検出。親を閉じて第2章だけ残ることを確認し、再展開して見出しを編集。Web h1–h6と埋込目次は同じ階層表示。
+
+### 5.3
+
+Windows library.mjs でEmbedPDFの文字と矩形から図表・式・引用候補を抽出。引用元のファイル名と式番号から[3候補](evidence/refs.png)を提示し、選んだp.1のCovariance行と引用元を未確認で保存。自動照合はファイル名等が明示されたPDFを中心に実装し、その他はT11の手動接続を併用。

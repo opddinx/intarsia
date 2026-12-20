@@ -58,6 +58,23 @@ try {
   await click("章節の開閉 1")
   await child.fill("1.1 投影")
   await p.screenshot({path:"docs/evidence/tree.png"})
+  for(const path of ["/tests/fixtures/projection.pdf","/.local/citing.pdf"]){
+    await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[process.cwd()+file]})},path)
+    await click("＋")
+    await click("PDFを開く")
+    await p.locator('[data-page="1"] img').first().waitFor()
+    await click("参照候補を抽出")
+    await p.locator(".references button").first().waitFor()
+    if(path.includes("projection"))await p.locator(".references").getByText(/Fig. 1/).waitFor()
+  }
+  await click("候補を結ぶ · projection.pdf p.1")
+  await p.getByText("未確認",{exact:true}).waitFor()
+  const edge=(await p.evaluate(()=>window.host.read("edges")))[0]
+  assert.match(edge.a.exact,/Eq/)
+  assert.match(edge.b.exact,/Covariance/)
+  assert.equal(edge.confirmed,false)
+  await p.getByText("未確認",{exact:true}).scrollIntoViewIfNeeded()
+  await p.locator(".library").screenshot({path:"docs/evidence/refs.png"})
   console.log("library PASS");
 } finally {
   await app.close();
