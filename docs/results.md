@@ -80,3 +80,7 @@ Windowsで node scripts/dock.mjs を実行。比較用にDockview 8.11.1を実�
 ### 0.4
 
 node --test tests/agent.test.mjs は認証不要の別プロセスで同じACPクライアントに画像・本文、別セッション拒否、単発許可、再利用拒否、取消を通した。node scripts/scope.mjs --live で実Codexが許可抜粋の前文からcyanを取得。実テキストと取消はT05、画像はT07、範囲外拒否はT09参照。
+
+### 1.1
+
+Windowsで node scripts/smoke.mjs --commands を実行。実記事側とホスト側のCtrl+K、Esc、URL検索後のEnterとフォーカスを確認。[コマンド画面](evidence/commands.png)でWeb面との重なりを確認。OSタイトルバー、タブ、初回と復元、両テーマ・設定はT01/T10と設定試験参照。

@@ -23,6 +23,23 @@ app.whenReady().then(() => {
     },
   });
   win.setMenu(null);
+  function bindCommands(wc) {
+    wc.on("before-input-event", (event, key) => {
+      if (
+        key.type !== "keyDown" ||
+        key.isComposing ||
+        key.alt ||
+        key.shift ||
+        !(key.control || key.meta)
+      )
+        return;
+      const name = key.key.toLowerCase();
+      if (!["o", "l", "k"].includes(name)) return;
+      event.preventDefault();
+      win.webContents.focus();
+      win.webContents.send("command", name);
+    });
+  }
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   const { DatabaseSync } = require("node:sqlite");
   const db = new DatabaseSync(
@@ -462,6 +479,7 @@ app.whenReady().then(() => {
           sandbox: true,
         },
       });
+      bindCommands(browser.webContents);
       browser.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       browser.webContents.on("will-navigate", (e, u) => {
         if (!/^https?:/.test(u)) e.preventDefault();

@@ -1,5 +1,10 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("host", {
+  command(fn) {
+    const listener = (_, name) => fn(name);
+    ipcRenderer.on("command", listener);
+    return () => ipcRenderer.removeListener("command", listener);
+  },
   backup: () => ipcRenderer.invoke("backup"),
   headings: (url, index) => ipcRenderer.invoke("headings", url, index),
   capture: (url) => ipcRenderer.invoke("capture", url),

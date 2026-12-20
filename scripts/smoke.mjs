@@ -84,6 +84,31 @@ try {
       `(()=>{const text=document.querySelector('p').firstChild;const range=document.createRange();range.setStart(text,2);range.setEnd(text,3);getSelection().removeAllRanges();getSelection().addRange(range);dispatchEvent(new MouseEvent('mouseup'));})()`,
     );
   });
+  if (process.argv.includes("--commands")) {
+    await app.evaluate(({ webContents }) => {
+      const w = webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().startsWith("http://127.0.0.1:"));
+      w.focus();
+      w.sendInputEvent({
+        type: "keyDown",
+        keyCode: "K",
+        modifiers: ["control"],
+      });
+    });
+    const q = page.getByLabel("操作と資料を検索");
+    await q.waitFor();
+    await page.screenshot({ path: "docs/evidence/commands.png" });
+    await q.press("Escape");
+    await page.locator("dialog").waitFor({ state: "detached" });
+    await page.keyboard.press("Control+k");
+    await q.fill("URL");
+    await q.press("Enter");
+    await page.waitForFunction(
+      () => document.activeElement.getAttribute("aria-label") === "URL",
+    );
+    console.log("commands PASS");
+  }
   await screens(app, page, "article");
   if (process.argv.includes("--mcp")) {
     await page.getByText("添付", { exact: true }).click();

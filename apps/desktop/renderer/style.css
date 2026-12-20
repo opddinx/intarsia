@@ -266,3 +266,70 @@ nav:empty + main {
   font-size: 16px;
   line-height: 24px;
 }
+dialog {
+  margin: 12vh auto 0;
+  padding: 12px;
+  background: white;
+  color: inherit;
+  width: min(460px, 90vw);
+  border: 1px solid #dddfdc;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px #0002;
+}
+dialog::backdrop {
+  background: #191b1d44;
+}
+dialog input {
+  width: 100%;
+  padding: 8px;
+}
+dialog [role="listbox"] {
+  margin-top: 8px;
+  max-height: 52vh;
+  overflow: auto;
+}
+dialog button {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  padding: 7px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+dialog button[aria-selected="true"] {
+  background: #17665e;
+  color: white;
+}
+dialog kbd {
+  float: right;
+}
+:focus-visible {
+  outline: 2px solid #17665e;
+  outline-offset: -2px;
+}
+@media (prefers-color-scheme: dark) {
+  dialog {
+    background: #222528;
+  }
+  dialog button[aria-selected="true"] {
+    background: #79cebd;
+    color: #191b1d;
+  }
+  :focus-visible {
+    outline-color: #79cebd;
+  }
+  header,
+  nav,
+  aside,
+  dialog,
+  input,
+  button,
+  textarea {
+    border-color: #383d3f;
+  }
+}
+dialog [role="option"] {
+  max-width: none;
+  display: block;
+}

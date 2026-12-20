@@ -73,6 +73,9 @@ type Preferences = {
 const defaults: Preferences = { language: "", prompts: actions, hidden: [] };
 const preferences: Preferences = (await api.read("preferences")) || defaults;
 function App() {
+  const [palette, command] = useState<string | null>(null);
+  const [cursor, moveCursor] = useState(0);
+  const dialog = useRef<HTMLDialogElement>(null);
   const [options, setOptions] = useState(preferences);
   const [draft, setDraft] = useState<Preferences>();
   const [docs, D] = useState<Doc[]>(saved?.docs || []),
@@ -458,32 +461,107 @@ function App() {
     const sync = () => {
       const { x, y, width, height } = node.getBoundingClientRect();
       api.bounds(
-        doc?.url && !shot && width ? { id: doc.id, x, y, width, height } : null,
+        doc?.url && !shot && palette === null && width
+          ? { id: doc.id, x, y, width, height }
+          : null,
       );
     };
     const ro = new ResizeObserver(sync);
     ro.observe(node);
     sync();
     return () => ro.disconnect();
-  }, [doc, error, side, panel, shot, split]);
+  }, [doc, error, side, panel, shot, split, palette]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (e.isComposing) return;
       if (e.key === "Escape") {
+        if (palette !== null) {
+          e.preventDefault();
+          command(null);
+          return;
+        }
+        if (draft) {
+          setDraft(undefined);
+          return;
+        }
         setCrop(false);
         setShot("");
         A(null);
         P(false);
       }
-      if (e.ctrlKey || e.metaKey) {
-        if (e.key === "o") pdf();
-        if (e.key === "l") open();
-        if (e.key === "k") L((v) => !v);
-      }
     }
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, []);
+  }, [palette, draft]);
+  const focusUrl = () => {
+    if (!doc?.url) open();
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLInputElement>('[aria-label="URL"]')?.select(),
+    );
+  };
+  const commands: [string, string, () => void][] = [
+    ["PDFを開く", "O", pdf],
+    ["URLを入力", "L", focusUrl],
+    ["資料一覧", "", () => L(true)],
+    ["メモを開く", "", () => P(true)],
+    [
+      "読解操作の設定",
+      "",
+      () => {
+        P(true);
+        setDraft(options);
+      },
+    ],
+    ...docs.map((d): [string, string, () => void] => [
+      d.name,
+      "",
+      () => open(d),
+    ]),
+  ];
+  const matches = commands.filter(([title]) =>
+    title.toLowerCase().includes(palette?.toLowerCase() || ""),
+  );
+  useEffect(() => {
+    const run = (key: string) => {
+      if (key === "k") {
+        moveCursor(0);
+        command("");
+      } else {
+        command(null);
+        if (key === "o") pdf();
+        else focusUrl();
+      }
+    };
+    const off = api.command(run);
+    const shortcut = (e: KeyboardEvent) => {
+      if (
+        !e.isComposing &&
+        (e.ctrlKey || e.metaKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        ["k", "l", "o"].includes(e.key)
+      ) {
+        e.preventDefault();
+        run(e.key);
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => {
+      off();
+      window.removeEventListener("keydown", shortcut);
+    };
+  });
+  useEffect(() => {
+    if (palette !== null) {
+      dialog.current?.showModal();
+      dialog.current?.querySelector("input")?.focus();
+    }
+  }, [palette !== null]);
+  useEffect(() => {
+    dialog.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [cursor]);
   const address = (
     <form onSubmit={web}>
       <input
@@ -498,6 +576,60 @@ function App() {
   );
   return (
     <>
+      {palette !== null && (
+        <dialog
+          ref={dialog}
+          aria-label="コマンド"
+          onCancel={() => command(null)}
+        >
+          <input
+            aria-label="操作と資料を検索"
+            autoFocus
+            placeholder="操作と資料を検索"
+            value={palette}
+            onChange={(e) => {
+              command(e.target.value);
+              moveCursor(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || !matches.length) return;
+              if (e.key === "Enter") {
+                command(null);
+                matches[cursor]?.[2]();
+              }
+              if (["ArrowUp", "ArrowDown"].includes(e.key)) {
+                e.preventDefault();
+                moveCursor(
+                  (cursor + matches.length + (e.key === "ArrowDown" ? 1 : -1)) %
+                    matches.length,
+                );
+              }
+            }}
+          />
+          <div role="listbox">
+            {matches.map(([title, key, run], i) => (
+              <button
+                role="option"
+                aria-selected={i === cursor}
+                key={i}
+                onClick={() => {
+                  command(null);
+                  run();
+                }}
+              >
+                {title}
+                {key && (
+                  <kbd>
+                    {navigator.platform.includes("Mac") ? "⌘" : "Ctrl+"}
+                    {key}
+                  </kbd>
+                )}
+              </button>
+            ))}
+            {!matches.length && <p>該当なし</p>}
+          </div>
+        </dialog>
+      )}
       <header>
         <button aria-expanded={side} onClick={() => L(!side)}>
           資料
@@ -514,6 +646,16 @@ function App() {
         ))}
         <button onClick={() => open()}>＋</button>
         <span className="tab" />
+        <button
+          aria-label="コマンド"
+          title="コマンド (Ctrl / ⌘ K)"
+          onClick={() => {
+            moveCursor(0);
+            command("");
+          }}
+        >
+          ⌕
+        </button>
         <button onClick={() => P(!panel)}>
           {panel ? "ペインを閉じる" : "メモ"}
         </button>
