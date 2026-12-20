@@ -1,3 +1,4 @@
+import {Catalog} from "./Catalog";
 import { diffLines } from "diff";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -1158,6 +1159,7 @@ function App() {
               value={query}
               onChange={(e) => J(e.target.value)}
             />
+            <Catalog query={query} open={open}/>
             {notes
               .filter((n) => !n.deleted && n.body.includes(query))
               .map((n) => (
@@ -1173,7 +1175,7 @@ function App() {
                 </button>
               ))}
             {docs
-              .filter((d) => d.name.includes(query))
+              .filter((d) => [d.name,d.collection].join(" ").includes(query))
               .map((d) => (
                 <div key={d.id}>
                   <button onClick={() => open(d)}>{d.name}</button>

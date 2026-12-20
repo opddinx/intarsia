@@ -144,3 +144,7 @@ Windows studio.mjsで図の保存先を資料→研究コレクション→共�
 ### 4.5
 
 Windows node scripts/smoke.mjs --action。実Codexに[仮定確認](evidence/action.png)を提案させ、強調指定を確認、指示を修正して保存。標準と同じ選択メニュー・Ctrl+Kから実行し、削除して消失を検証。追加操作は指示の準備と既存の原文復帰に限定し、送信は手動。
+
+### 5.1
+
+Windows node scripts/library.mjsでURL、DOI、BibTeX、Zotero CSL JSONを[幾何コレクション](evidence/library.png)へ登録し変換後のDOIとZotero復帰URIを検査。bibtex-parse-jsは導入時に旧テスト依存を含む560パッケージが追加されるため撤回。Citation.js 0.9.0をWeb Workerで使用。Zoteroは項目キーがある場合のリンク保存・コピーまで。

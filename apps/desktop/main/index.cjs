@@ -127,7 +127,7 @@ app.whenReady().then(() => {
     if (/^[a-f0-9]{64}$/.test(id))
       return new Uint8Array(await fs.readFile(path.join(dir, id + ".pdf")));
     if (
-      !["layout", "notes", "turns", "widgets", "edges", "preferences"].includes(
+      !["layout", "notes", "turns", "widgets", "edges", "preferences","catalog"].includes(
         id,
       )
     )
@@ -140,7 +140,7 @@ app.whenReady().then(() => {
   ipcMain.handle("write", (e, id, value) => {
     trusted(e);
     if (
-      !["layout", "notes", "turns", "widgets", "edges", "preferences"].includes(
+      !["layout", "notes", "turns", "widgets", "edges", "preferences","catalog"].includes(
         id,
       ) ||
       typeof value !== "string" ||

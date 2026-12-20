@@ -411,3 +411,4 @@ nav [role="alert"] {
   overflow-wrap: anywhere;
   font-size: 12px;
 }
+.catalog{height:auto;padding:4px 0}.library input,.library textarea,.library button{max-width:100%}.catalog input{display:block;width:100%}

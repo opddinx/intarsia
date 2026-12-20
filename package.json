@@ -27,6 +27,8 @@
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "2.15.0",
+    "@citation-js/core": "0.9.0",
+    "@citation-js/plugin-bibtex": "0.9.0",
     "@embedpdf/react-pdf-viewer": "2.15.1",
     "@modelcontextprotocol/ext-apps": "2.2.0",
     "@modelcontextprotocol/sdk": "1.32.3",
