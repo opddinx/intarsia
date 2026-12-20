@@ -404,3 +404,4 @@ nav [role="alert"] {
   overflow-wrap: anywhere;
   user-select: text;
 }
+.diff{max-height:200px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}

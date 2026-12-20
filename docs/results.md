@@ -124,3 +124,7 @@ Windows --reading。PDFを固定し、Webで訳を選んでもPDFが残り2件�
 ### 3.5
 
 Windows --reading 実Codexの7操作と4文字の再選択・親回答への移動を確認。node scripts/history.mjs <読解プロファイル> は保存済み実回答のDBを一時フォルダーへコピーし、[人手編集の履歴](evidence/history.png)、再起動、原回答への復帰、編集版の保持を検査。
+
+### 4.1
+
+Windows node scripts/studio.mjs で新規図の仮表示、適用、[42→43のソース差分](evidence/diff.png)、外部importのビルド拒否と旧表示42の維持を確認。diff 9.0.0、esbuildのメモリ内ビルド、DOM/SVG/Canvasに限定。実Codexの専用proposalsディレクトリは隔離保証に含めない。

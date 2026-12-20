@@ -225,7 +225,7 @@ app.whenReady().then(() => {
     const { WidgetHistory, isolatedHtml } = await import(
       "../../../packages/widgets/revisions.mjs"
     );
-    await new WidgetHistory().stage(source);
+    const { artifact } = await new WidgetHistory().stage(source);
     const partition = session.fromPartition("isolated-figure");
     partition.setPermissionRequestHandler((_w, _p, cb) => cb(false));
     partition.setPermissionCheckHandler(() => false);
@@ -263,7 +263,7 @@ app.whenReady().then(() => {
         ";window.selectionImage=" +
         JSON.stringify(image ?? null) +
         ";\n" +
-        source +
+        artifact +
         "\n;queueMicrotask(()=>{const values=" +
         JSON.stringify(controls) +
         ";document.querySelectorAll('input[type=range],input[type=checkbox]').forEach((el,i)=>{if(i>=values.length)return;if(el.type==='range')el.value=values[i];else el.checked=values[i];for(const type of ['input','change'])el.dispatchEvent(new Event(type,{bubbles:true}))})})",

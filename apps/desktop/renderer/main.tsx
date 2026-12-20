@@ -1,3 +1,4 @@
+import { diffLines } from "diff";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -239,6 +240,11 @@ function App() {
     [valid, V] = useState(false);
   const fig = figs.find((x) => x.id === fid),
     code = fig?.versions[fig.index] || "";
+  const [diff, compare] = useState(false);
+  const changes = React.useMemo(
+    () => (diff && source ? diffLines(code, source, { timeout: 100 }) : []),
+    [code, source, diff],
+  );
   async function stage(
     js: string,
     input = fig?.input ?? sel?.exact ?? "",
@@ -251,8 +257,12 @@ function App() {
       E("");
       setPreviewInput(input);
       V(true);
-    } catch {
-      E("図を開けません。構文または起動モードを確認してください");
+    } catch (err) {
+      E(
+        String(err).includes("External module")
+          ? "外部モジュールは使用できません"
+          : "図を開けません。構文または起動モードを確認してください",
+      );
     }
   }
   async function persist(item: Figure) {
@@ -2086,6 +2096,32 @@ function App() {
                       V(false);
                     }}
                   />
+                  <small>利用可能　JavaScript・DOM・SVG・Canvas</small>
+                  <button onClick={() => compare(!diff)} aria-expanded={diff}>
+                    差分
+                  </button>
+                  {diff && (
+                    <pre className="diff">
+                      {changes
+                        ? changes
+                            .filter((c) => c.added || c.removed)
+                            .map((c, i) => (
+                              <span
+                                key={i}
+                                style={{
+                                  display: "block",
+                                  background: c.added
+                                    ? "#30b78522"
+                                    : "#e55a4522",
+                                }}
+                              >
+                                {c.added ? "+ " : "− "}
+                                {c.value}
+                              </span>
+                            ))
+                        : "差分が大きすぎます"}
+                    </pre>
+                  )}
                   <button onClick={() => stage(source || code)}>仮表示</button>
                   <button
                     disabled={!valid || !source}
