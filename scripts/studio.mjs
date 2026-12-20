@@ -9,6 +9,17 @@ try {
   p.setDefaultTimeout(6000);
   const click = (name) =>
     p.getByRole("button", { name, exact: true }).first().click();
+  await app.evaluate(({ dialog }) => {
+    dialog.showOpenDialog = async () => ({
+      canceled: false,
+      filePaths: [process.cwd() + "/tests/fixtures/projection.pdf"],
+    });
+  });
+  await click("PDFを開く");
+  await p.locator('[data-page="1"] img').first().waitFor();
+  await click("資料");
+  await p.getByLabel("コレクション", { exact: true }).fill("研究");
+  await click("資料");
   await click("メモ");
   await p.locator("summary").click();
   const code = p.getByLabel("ソース", { exact: true });
@@ -41,18 +52,38 @@ try {
   await click("仮表示");
   await p.getByText("外部モジュールは使用できません").waitFor();
   assert.equal(await slider.inputValue(), "42");
-  await slider.fill("61")
-  await figure.waitForFunction(()=>window.figureState?.[0]===61)
-  await code.fill(first.replace("42","43"))
-  const edited=await show()
-  assert.equal(await edited.inputValue(),"61")
-  await click("適用")
-  await p.getByText("版 2").waitFor()
-  const restored=app.waitForEvent("window")
-  await click("版 1")
-  const w=await restored
-  await w.frameLocator("iframe").locator("input").waitFor()
-  assert.equal(await code.inputValue(),first)
+  await slider.fill("61");
+  await figure.waitForFunction(() => window.figureState?.[0] === 61);
+  await code.fill(first.replace("42", "43"));
+  const edited = await show();
+  assert.equal(await edited.inputValue(), "61");
+  await click("適用");
+  await p.getByText("版 2").waitFor();
+  const restored = app.waitForEvent("window");
+  await click("版 1");
+  const w = await restored;
+  await w.frameLocator("iframe").locator("input").waitFor();
+  assert.equal(await code.inputValue(), first);
+  await click("図を管理");
+  for (const scope of ["document", "collection", "global"]) {
+    await p.getByLabel("図の保存先 1").selectOption(scope);
+    await p.waitForFunction(
+      (s) => window.host.read("widgets").then((ws) => ws[0]?.scope === s),
+      scope,
+    );
+  }
+  await click("無効化");
+  await p.getByText("有効化").waitFor();
+  assert.equal(
+    await p.getByRole("button", { name: "図 1", exact: true }).count(),
+    0,
+  );
+  await click("有効化");
+  await p.getByRole("button", { name: "図 1", exact: true }).waitFor();
+  p.once("dialog", (d) => d.accept());
+  await click("図を削除");
+  await p.getByText("図を削除").waitFor({ state: "detached" });
+  assert.equal((await p.evaluate(() => window.host.read("widgets"))).length, 0);
   console.log("studio PASS");
 } finally {
   await app.close();

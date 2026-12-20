@@ -15,6 +15,7 @@ declare global {
 }
 const api = window.host;
 type Doc = {
+  collection?: string;
   outline?: { page: number; title: string; level?: number; guess?: boolean }[];
   rotation?: number;
   id: string;
@@ -53,6 +54,10 @@ type Note = {
 };
 const initial: Note[] = (await api.read("notes")) || [];
 type Figure = {
+  scope?: "document" | "collection" | "global";
+  disabled?: boolean;
+  owner?: string;
+  group?: string;
   ref?: Anchor;
   id: string;
   versions: string[];
@@ -238,15 +243,23 @@ function App() {
     [fid, G] = useState(stored[0]?.id),
     [source, C] = useState(""),
     [valid, V] = useState(false);
-  const fig = figs.find((x) => x.id === fid),
+  const [catalog, manage] = useState(false);
+  const eligible = (x: Figure) =>
+    !x.disabled &&
+    (x.scope === "document"
+      ? x.owner === id
+      : x.scope === "collection"
+        ? x.group === docs.find((d) => d.id === id)?.collection
+        : true);
+  const fig = figs.find((x) => x.id === fid && eligible(x)),
     code = fig?.versions[fig.index] || "";
   const [diff, compare] = useState(false);
   const changes = React.useMemo(
     () => (diff && source ? diffLines(code, source, { timeout: 100 }) : []),
     [code, source, diff],
   );
-  const attempt=useRef(0)
-  const [built,setBuilt]=useState("")
+  const attempt = useRef(0);
+  const [built, setBuilt] = useState("");
   async function stage(
     js: string,
     input = fig?.input ?? sel?.exact ?? "",
@@ -254,11 +267,14 @@ function App() {
   ) {
     V(false);
     try {
-      const token=++attempt.current
-      const controls=fig&&input===fig.input&&ref?.id===fig.ref?.id?await api.controls(code,fig.input,fig.ref?.image):null
-      await api.preview(js, input, controls||[], ref?.image);
-      if(token!==attempt.current)return
-      setBuilt(js)
+      const token = ++attempt.current;
+      const controls =
+        fig && input === fig.input && ref?.id === fig.ref?.id
+          ? await api.controls(code, fig.input, fig.ref?.image)
+          : null;
+      await api.preview(js, input, controls || [], ref?.image);
+      if (token !== attempt.current) return;
+      setBuilt(js);
       setPreviewRef(ref);
       E("");
       setPreviewInput(input);
@@ -295,7 +311,7 @@ function App() {
   useEffect(() => {
     const n = initial.find((n) => !n.deleted && n.pinned && n.figure);
     const w = stored.find((w) => w.id === n?.figure?.id);
-    if (n?.figure && w) {
+    if (n?.figure && w && !w.disabled) {
       B(n.id);
       P(true);
       G(w.id);
@@ -1111,6 +1127,14 @@ function App() {
               </button>
               {backup}
             </div>
+            {doc && (
+              <input
+                aria-label="コレクション"
+                placeholder="コレクション"
+                value={doc.collection || ""}
+                onChange={(e) => update({ ...doc, collection: e.target.value })}
+              />
+            )}
             {doc && (
               <>
                 <h3>章節</h3>
@@ -2056,19 +2080,90 @@ function App() {
                 <summary>図の作成・変更</summary>
                 <small>図からの外部通信・ファイル参照は禁止</small>
                 <fieldset disabled={busy}>
-                  {figs.map((x, i) => (
-                    <button
-                      key={x.id}
-                      onClick={() => {
-                        G(x.id);
-                        C("");
-                        V(false);
-                        stage(x.versions[x.index], x.input, x.ref);
-                      }}
-                    >
-                      図 {i + 1}
-                    </button>
-                  ))}
+                  <button
+                    aria-expanded={catalog}
+                    onClick={() => manage(!catalog)}
+                  >
+                    図を管理
+                  </button>
+                  {catalog &&
+                    figs.map((x, i) => {
+                      const count = notes.filter(
+                        (n) => n.figure?.id === x.id,
+                      ).length;
+                      const change = async (patch: Partial<Figure> | null) => {
+                        const next = patch
+                          ? figs.map((y) => (x === y ? { ...y, ...patch } : y))
+                          : figs.filter((y) => y !== x);
+                        await api.write("widgets", next);
+                        W(next);
+                        if (x.id === fid) {
+                          api.destroy();
+                          G("");
+                          C("");
+                          V(false);
+                        }
+                      };
+                      return (
+                        <section className="catalog" key={x.id}>
+                          <small>
+                            図 {i + 1} · {x.ref?.doc.name} · 固定メモ {count}件
+                          </small>
+                          <select
+                            aria-label={"図の保存先 " + (i + 1)}
+                            value={x.scope || "global"}
+                            onChange={(e) =>
+                              change({
+                                scope: e.target.value as Figure["scope"],
+                                owner: id,
+                                group: doc?.collection,
+                              })
+                            }
+                          >
+                            <option value="global">共通</option>
+                            <option value="document" disabled={!doc}>
+                              この資料
+                            </option>
+                            <option
+                              value="collection"
+                              disabled={!doc?.collection}
+                            >
+                              コレクション
+                            </option>
+                          </select>
+                          <button
+                            onClick={() => change({ disabled: !x.disabled })}
+                          >
+                            {x.disabled ? "有効化" : "無効化"}
+                          </button>
+                          <button
+                            disabled={count > 0}
+                            onClick={() => {
+                              if (confirm("図の全版を削除しますか？"))
+                                change(null);
+                            }}
+                          >
+                            図を削除
+                          </button>
+                        </section>
+                      );
+                    })}
+                  {figs.map(
+                    (x, i) =>
+                      eligible(x) && (
+                        <button
+                          key={x.id}
+                          onClick={() => {
+                            G(x.id);
+                            C("");
+                            V(false);
+                            stage(x.versions[x.index], x.input, x.ref);
+                          }}
+                        >
+                          図 {i + 1}
+                        </button>
+                      ),
+                  )}
                   <button
                     onClick={() => {
                       G("");
@@ -2093,7 +2188,14 @@ function App() {
                   {active && fig && (
                     <button onClick={pinFigure}>図をメモに固定</button>
                   )}
-                  <button onClick={() => {V(false);api.destroy()}}>図を停止</button>
+                  <button
+                    onClick={() => {
+                      V(false);
+                      api.destroy();
+                    }}
+                  >
+                    図を停止
+                  </button>
                   <textarea
                     aria-label="ソース"
                     value={source || code}
@@ -2130,10 +2232,11 @@ function App() {
                   )}
                   <button onClick={() => stage(source || code)}>仮表示</button>
                   <button
-                    disabled={!valid || !source||built!==source}
+                    disabled={!valid || !source || built !== source}
                     onClick={() =>
                       persist({
-                        id: fid || crypto.randomUUID(),
+                        ...fig,
+                        id: fig?.id || crypto.randomUUID(),
                         input: previewInput,
                         ref: previewRef,
                         versions: [...(fig?.versions || []), source],
@@ -2159,6 +2262,8 @@ function App() {
                           persist({
                             ...structuredClone(fig),
                             id: crypto.randomUUID(),
+                            owner: sel.doc.id,
+                            group: sel.doc.collection,
                             input: sel.exact,
                             ref: structuredClone(sel),
                           })
