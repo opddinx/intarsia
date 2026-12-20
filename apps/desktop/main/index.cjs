@@ -288,7 +288,13 @@ app.whenReady().then(() => {
       images.some((x) => typeof x !== "string" || x.length > 4000000)
     )
       throw Error("送信できません");
-    const ticket = (task = { cancelled: false });
+    const ticket = (task = { cancelled: false, abort: new AbortController() });
+    const event = (label) => {
+      if (!win.isDestroyed() && task === ticket)
+        win.webContents.send("agent-event", label);
+    };
+    event("接続中");
+    let chunks = 0;
     try {
       const { connectAgent } = await import(
         "../../../packages/agent/client.mjs"
@@ -302,8 +308,13 @@ app.whenReady().then(() => {
       }
       const agent = (ticket.agent = await connectAgent(
         path.join(dir, "proposals"),
-        undefined,
+        () => {
+          if (!chunks++) event("回答を受信中");
+        },
         ticket.scope ? [ticket.scope.server] : [],
+        undefined,
+        event,
+        ticket.abort.signal,
       ));
       if (ticket.cancelled) throw Error("停止しました");
       if (
@@ -311,6 +322,8 @@ app.whenReady().then(() => {
         !agent.capabilities.agentCapabilities.promptCapabilities.image
       )
         throw Error("画像非対応");
+      if (receipt === "probe") return true;
+      event("送信中");
       let digest;
       const answer = await agent.prompt(text, images, (blocks) => {
         if (receipt)
@@ -329,6 +342,7 @@ app.whenReady().then(() => {
           }
         : answer;
     } finally {
+      event(ticket.cancelled ? "停止" : "接続終了");
       ticket.agent?.close();
       ticket.scope?.close();
       task = null;
@@ -337,6 +351,7 @@ app.whenReady().then(() => {
   function stop() {
     if (task) {
       task.cancelled = true;
+      if (!task.agent) task.abort.abort();
       task.scope?.close();
       task.scope = null;
       task.agent?.cancel().catch(() => {});

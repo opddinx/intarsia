@@ -112,3 +112,7 @@ Windows node scripts/smoke.mjs --excerpt。リンク付きの式を同じメモ�
 ### 2.4
 
 Windows node scripts/smoke.mjs --repair。別PDFを拒否し、同じ内容で名前と場所が異なるPDFを指定。画像と現行の回転を保持し復元後も(37,53)–(290,73)。T04で重複、消失、段落への再接続と元引用を確認。切断時は保存抜粋から位置の選び直しを開始できる。
+
+### 3.1
+
+Windows node scripts/smoke.mjs --probe --live で実Codexへ2回[再接続](evidence/agent-status.png)し、各セッションのACP v1と画像対応表示、続く実送信応答を確認。進行と権限判断は選択時のみ詳細表示し、本文・認証情報は記録しない。キャンセルは初期接続中も子プロセスに伝達。

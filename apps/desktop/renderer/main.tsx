@@ -147,6 +147,13 @@ function App() {
     }, 100);
   }
   const [allowContext, setAllowContext] = useState(false);
+  const [events, log] = useState<string[]>([]);
+  const [details, showDetails] = useState(false);
+  useEffect(
+    () =>
+      api.events((line: string) => log((lines) => [...lines.slice(-19), line])),
+    [],
+  );
   const [history, showHistory] = useState(false);
   const [turns, H] = useState<any[]>(prior),
     [busy, Q] = useState(false),
@@ -1618,7 +1625,11 @@ function App() {
                               return;
                             }
                             E("");
-                            const d = { ...(docs.find(doc=>doc.id===a.doc.id)??a.doc), name: file.name };
+                            const d = {
+                              ...(docs.find((doc) => doc.id === a.doc.id) ??
+                                a.doc),
+                              name: file.name,
+                            };
                             update(d);
                             save({
                               ...active,
@@ -1660,7 +1671,7 @@ function App() {
                                     ? {
                                         ...sel,
                                         original: r.original || r,
-                                        previous: {...r,original:undefined},
+                                        previous: { ...r, original: undefined },
                                       }
                                     : r,
                                 ),
@@ -1892,10 +1903,40 @@ function App() {
                     send();
                 }}
               />
+              {busy && <span role="status">{events.at(-1)}</span>}
               {busy ? (
                 <button onClick={() => api.stop()}>停止</button>
               ) : (
                 <button onClick={send}>Codexに送信</button>
+              )}
+              <button
+                aria-expanded={details}
+                onClick={() => showDetails(!details)}
+              >
+                接続情報
+              </button>
+              {details && (
+                <div className="agent-events">
+                  <button
+                    disabled={busy}
+                    onClick={async () => {
+                      Q(true);
+                      E("");
+                      try {
+                        await api.ask("", [], "probe");
+                      } catch {
+                        E("Codexに接続できません。ログインを確認してください");
+                      } finally {
+                        Q(false);
+                      }
+                    }}
+                  >
+                    再接続を確認
+                  </button>
+                  {events.map((line, i) => (
+                    <div key={i}>{line}</div>
+                  ))}
+                </div>
               )}
               <details>
                 <summary>図の作成・変更</summary>

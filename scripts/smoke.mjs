@@ -222,6 +222,20 @@ try {
     await page.screenshot({ path: "docs/evidence/mcp.png" });
     console.log("MCP UI PASS");
   }
+  if (process.argv.includes("--probe")) {
+    await page.getByText("接続情報").click();
+    for (let i = 0; i < 2; i++) {
+      await page.getByText("再接続を確認").click();
+      await page
+        .locator(".agent-events")
+        .getByText(/ACP v.*画像/)
+        .nth(i)
+        .waitFor({ timeout: 60000 });
+    }
+    await page.screenshot({ path: "docs/evidence/agent-status.png" });
+    await page.getByText("接続情報").click();
+    console.log("reconnect PASS");
+  }
   if (process.argv.includes("--live")) {
     await page.getByText("訳す").click();
     await page.getByText("Codexに送信").click();

@@ -8,6 +8,8 @@ export async function connectAgent(
   onText = () => {},
   mcpServers = [],
   launch = spawn,
+  event = () => {},
+  signal,
 ) {
   await mkdir(cwd, { recursive: true });
   const child = launch(
@@ -31,6 +33,10 @@ export async function connectAgent(
     },
   );
   child.stderr.resume();
+  const kill = () => child.kill();
+  signal?.addEventListener("abort", kill, { once: true });
+  if (signal?.aborted) kill();
+  child.once("exit", () => signal?.removeEventListener("abort", kill));
   let output = "",
     activeSession;
   const allowed = new Set();
@@ -50,11 +56,14 @@ export async function connectAgent(
         allowed.delete(params.toolCall.toolCallId)
       ) {
         const option = params.options.find((o) => o.kind === "allow_once");
-        if (option)
+        if (option) {
+          event("許可範囲のMCP操作を今回だけ許可");
           return {
             outcome: { outcome: "selected", optionId: option.optionId },
           };
+        }
       }
+      event("許可範囲外の操作を拒否");
       return { outcome: { outcome: "cancelled" } };
     })
     .onNotification("session/update", ({ params }) => {
@@ -98,6 +107,16 @@ export async function connectAgent(
       mcpServers,
     });
     activeSession = session.sessionId;
+    event(
+      (capabilities.agentInfo?.name || "Codex") +
+        " · ACP v" +
+        capabilities.protocolVersion +
+        " · テキスト" +
+        (capabilities.agentCapabilities?.promptCapabilities?.image
+          ? "・画像"
+          : "") +
+        " · 読取専用",
+    );
     return {
       capabilities,
       async prompt(text, images = [], onSend = () => {}) {

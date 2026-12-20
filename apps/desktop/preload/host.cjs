@@ -15,6 +15,11 @@ contextBridge.exposeInMainWorld("host", {
   destroy: () => ipcRenderer.send("destroy"),
   ask: (text, images, receipt = false, scope) =>
     ipcRenderer.invoke("ask", text, images, receipt, scope),
+  events(fn) {
+    const receive = (_, label) => fn(label);
+    ipcRenderer.on("agent-event", receive);
+    return () => ipcRenderer.removeListener("agent-event", receive);
+  },
   stop: () => ipcRenderer.send("stop"),
   read: (id) => ipcRenderer.invoke("read", id),
   write: (id, v) => ipcRenderer.invoke("write", id, JSON.stringify(v)),
