@@ -46,7 +46,7 @@ app.whenReady().then(() => {
     path.join(app.getPath("userData"), "reader.sqlite"),
   );
   const version = db.prepare("PRAGMA user_version").get().user_version;
-  if (version > 2) throw Error("新しいバージョンで開いてください");
+  if (version > 3) throw Error("新しいバージョンで開いてください");
   if (version < 2)
     db.exec(
       "BEGIN IMMEDIATE;CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS invalid_layout(value TEXT);PRAGMA user_version=2;COMMIT",
@@ -118,6 +118,8 @@ app.whenReady().then(() => {
       db.exec("COMMIT");
     }
   }
+  const anchors = require("./anchors.cjs");
+  if (version < 3) anchors.migrate(db);
   const dir = app.getPath("userData");
   ipcMain.handle("read", async (e, id) => {
     trusted(e);
@@ -145,7 +147,7 @@ app.whenReady().then(() => {
       value.length > 32000000
     )
       throw Error("保存サイズ超過");
-    db.prepare("INSERT OR REPLACE INTO records VALUES(?,?)").run(id, value);
+    anchors.write(db, id, value);
   });
   ipcMain.handle("backup", async (e) => {
     trusted(e);
@@ -588,6 +590,11 @@ app.whenReady().then(() => {
     if (typeof s?.exact !== "string" || s.exact.length > 16000) return;
     win.webContents.send("selection", {
       ...s,
+      bodyHash: require("node:crypto")
+        .createHash("sha256")
+        .update(s.body || "")
+        .digest("hex"),
+      body: undefined,
       tab: [...views].find(([, v]) => v === browser)?.[0],
       url: e.sender.getURL(),
       kind: "web",

@@ -96,3 +96,7 @@ Windows node scripts/smoke.mjs --links --public。HTTP接続を切断し再試�
 ### 1.4
 
 Windows node scripts/smoke.mjs --pdf-nav --outline。同じPDFの左右分割を上下に変更して入替・固定。[独立位置](evidence/split.png)200pxと900px、上下逆順を再起動後にも照合し分割解除。別資料はT03でWeb＋PDF。同時表示の第2面はPDF専用。
+
+### 2.1
+
+SQLite v3で従来のrecordsを保持し、書き込みと同一トランザクションでanchorsとassetsに版・ページ別矩形・引用・画像を登録。本文はWeb選択時にローカルでSHA-256にし、本文全体を保存しない。旧Web引用はlegacy版として明示。Windows node scripts/recovery.mjs でv1→v3の既存PDF矩形[2,4,5,9]とWeb引用、強制終了後の復旧を検査。--outlineも成功。

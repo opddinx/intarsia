@@ -451,7 +451,7 @@ function App() {
   function pick(s: any) {
     if (current.current !== doc?.id) return;
     E("");
-    A({ ...s, id: crypto.randomUUID(), doc });
+    A({ capturedAt: Date.now(), ...s, id: crypto.randomUUID(), doc });
     P(true);
   }
   function update(d: Doc) {
@@ -520,6 +520,7 @@ function App() {
     try {
       open({
         id: crypto.randomUUID(),
+        sourceUrl: new URL(url).href,
         url: new URL(url).href,
         name: new URL(url).hostname,
         page: 1,

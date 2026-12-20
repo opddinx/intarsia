@@ -18,6 +18,26 @@ const db = new DatabaseSync(path);
 db.exec(
   "CREATE TABLE records(id TEXT PRIMARY KEY,value TEXT);PRAGMA user_version=1;INSERT INTO records VALUES('layout','{broken'),('edges','[]')",
 );
+db.prepare("INSERT INTO records VALUES('turns',?)").run(
+  JSON.stringify([
+    {
+      id:"turn",prompt:"prompt",answer:"answer",refs: [
+        {
+          id: "a",
+          doc: { id: original },
+          rects: { 0: [{ x: 2, y: 4, width: 3, height: 5 }] },
+          exact: "J",
+        },
+        {
+          id: "b",
+          doc: { id: "article", url: "https://example.org/" },
+          exact: "quote",
+          prefix: "p",
+        },
+      ],
+    },
+  ]),
+);
 db.close();
 let app;
 async function start(...args) {
@@ -63,7 +83,14 @@ try {
   assert.equal(await hash(pdf), original);
   assert.equal(await hash(resolve(profile, original + ".pdf")), original);
   const check = new DatabaseSync(path, { readOnly: true });
-  assert.equal(check.prepare("PRAGMA user_version").get().user_version, 2);
+  const refs = check
+    .prepare("SELECT reference FROM anchors WHERE owner='turns' ORDER BY id")
+    .all()
+    .map((r) => JSON.parse(r.reference));
+  assert.equal(refs[0].versionId, original);
+  assert.deepEqual(refs[0].targets[0].rects, [[2, 4, 5, 9]]);
+  assert.equal(refs[1].targets[0].quote.exact, "quote");
+  assert.equal(check.prepare("PRAGMA user_version").get().user_version, 3);
   assert.equal(
     check.prepare("SELECT count(*) AS n FROM invalid_layout").get().n,
     2,

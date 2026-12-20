@@ -24,6 +24,7 @@ addEventListener("mouseup", () => {
     headings.push(h.textContent.trim());
   }
   ipcRenderer.send("web:selection", {
+    body:document.body.textContent,
     exact,
     prefix: before.toString().slice(-64),
     suffix: after.toString().slice(0, 64),
