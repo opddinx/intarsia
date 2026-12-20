@@ -42,12 +42,24 @@ try {
   assert.equal(item.input, "web");
   assert.equal(item.versions[0], js);
   assert.ok(item.artifacts[0].length);
+  // Exercise both TeX delimiters through a restored turn without ACP credentials.
+  await p.evaluate(() => window.host.write("turns", [{
+    id: "math-example", refs: [], prompt: "導出",
+    answer: "焦点距離 \\(f\\)\n\\[\nu=\\frac{fx}{z}\n\\]",
+  }]));
+  await p.reload();
+  await p.getByText("メモ", { exact: true }).click();
+  const math = p.locator("#math-example .answer");
+  await math.locator(".katex-display").waitFor();
+  assert.equal(await math.locator(".katex").count(), 2);
+  assert.equal(await math.locator(".katex-error").count(), 0);
   await app.evaluate(({ dialog, app }, dir) => {
     if (app.getPath("userData") !== dir) throw Error("unexpected profile");
     let response = 0;
     dialog.showMessageBox = async () => ({ response: response++ });
   }, dir);
   assert.equal(await p.evaluate(() => window.host.purge()), false);
+  await p.getByText("資料", { exact: true }).click();
   const closed = p.waitForEvent("close");
   await p.getByText("ライブラリを削除…").click();
   await closed;

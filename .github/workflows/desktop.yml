@@ -22,4 +22,5 @@ jobs:
       - run: node scripts/scope.mjs
       - run: npm run build
       - run: node scripts/recovery.mjs
+      - run: node scripts/portable.mjs
       - run: node scripts/package.mjs --test

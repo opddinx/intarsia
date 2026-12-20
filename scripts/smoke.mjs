@@ -653,12 +653,15 @@ try {
       );
       if (action === "導出") {
         assert.match(t.answer, /仮定|前提|仮に/);
-        await page
-          .locator("article")
-          .first()
-          .locator(".katex")
-          .first()
-          .waitFor();
+        const derivation = page.locator("article").first();
+        await derivation.locator(".katex").first().waitFor();
+        const displays = t.answer.match(/\\\[[\s\S]*?\\\]/g) ?? [];
+        assert.ok(await derivation.locator(".katex-display").count() >= displays.length);
+        assert.equal(await derivation.locator(".katex-error").count(), 0);
+        await page.evaluate(() => document.fonts.ready.then(() => true));
+        await derivation.locator(".katex").first().evaluate(el =>
+          el.scrollIntoView({ block: "center" }));
+        await page.locator("aside").screenshot({ path: "docs/evidence/derivation.png" });
       }
       if (action === "訳す") assert.match(t.answer, /投影|射影/);
       if (action === "補足") assert.match(t.answer, /前提|仮定|背景/);
@@ -869,11 +872,20 @@ try {
       await check("sx", 20);
       await check("sy", 10);
       if (i === 2) {
-        const before = await frame.locator("svg").first().screenshot();
+        const plots = frame.locator("svg:has(circle)");
+        const colors = () => plots.locator("circle").evaluateAll(points =>
+          points.map(p => getComputedStyle(p).fill + "/" + getComputedStyle(p).stroke));
+        const originalColors = await colors();
+        assert.ok(originalColors.length >= 8);
+        const before = [];
+        for (const plot of await plots.all()) before.push(await plot.screenshot());
         await frame.getByText("配色", { exact: true }).click();
-        assert.ok(
-          !before.equals(await frame.locator("svg").first().screenshot()),
-        );
+        assert.notDeepEqual(await colors(), originalColors);
+        assert.equal(await plots.count(), before.length);
+        let changed = false;
+        for (const [index, image] of before.entries())
+          if (!image.equals(await plots.nth(index).screenshot())) changed = true;
+        assert.ok(changed, "point plot pixels should change");
         await frame.getByText("Reset", { exact: true }).click();
         await check("sx", 40);
       }

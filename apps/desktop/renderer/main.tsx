@@ -127,7 +127,7 @@ const Answer = React.memo(({ text }: { text: string }) => (
     {text
       .replace(
         /\\\[([\s\S]*?)\\\]/g,
-        (_: string, math: string) => "\n$\n" + math + "\n$\n",
+        (_: string, math: string) => "\n$$\n" + math + "\n$$\n",
       )
       .replace(/\\\((.+?)\\\)/g, (_: string, math: string) => "$" + math + "$")}
   </Markdown>

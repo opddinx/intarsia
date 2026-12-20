@@ -1,18 +1,22 @@
 # 2026-12-20 デスクトップ開発版の受け入れ結果
 
-T01〜T12の対象操作を検証。Windowsローカルで実エージェントと外部URLを使用し、[Windows・macOS CI](https://github.com/opddinx/intarsia/actions/runs/50608974451)では型検査、単体試験、ビルド、復旧試験、未署名配布版の統合試験を確認した。試験用の入力は scripts/fixtures.mjs で生成。Node 22.16.0、Electron 45.8.2。判定は下記の操作と入力に限る。[計画](plan.md)の全機能や一般配布の承認を意味しない。
+T01〜T12の対象操作を検証。Windowsローカルで実エージェントと外部URLを使用し、[Windows・macOS CI](https://github.com/opddinx/intarsia/actions/runs/50615553008)では型検査、単体試験、ビルド、復旧試験、未署名配布版の統合試験を確認した。試験用の入力は scripts/fixtures.mjs で生成。Node 22.16.0、Electron 45.8.2。判定は下記の操作と入力に限る。[計画](plan.md)の全機能や一般配布の承認を意味しない。
 
 ## 個別に通った試験
 
 - PASS　別フォルダーでpnpm 12.30.1を使用。既定の配置ではPDF表示時にReactのuseStateが失敗。nodeLinkerをhoistedに変更し、esbuildのビルドを許可。固定したlockfileで型検査、ビルド、入力生成、Electron統合試験を確認。
 
-- PASS　型検査、Viteビルド、node --test tests/quote.test.mjs tests/widget.test.mjs の8件。ビルドにはcryptoの外部化とチャンクサイズの警告あり。
+- PASS　型検査、Viteビルド、node --test tests/quote.test.mjs tests/widget.test.mjs tests/agent.test.mjs の9件。ビルドにはcryptoの外部化とチャンクサイズの警告あり。
 - PASS　Playwright + Electron。実WebContentsViewにDOM Rangeを設定し、PDFはマウスで選択。ファイルダイアログだけ試験パスを返す。未署名Windows版でも混在メモ、リンク、JSON、Markdown、バックアップから再起動してPDF描画と確認状態を検査。
 - PASS　実Codexの翻訳、読解、図の生成と2回の変更。T07の指示には検査用DOM識別子と点群の固定条件を含めた。数値の正解はスクリプト側で照合。旧live0.png、live1.png、depth8.pngは先行試験。今回の証跡はt07-0〜2。
 
 ## 再監査
 
-010ab62時点の判定を見直した。21de776で切り抜きの画素と再起動前の別入力への複製、37a7404でWebタブと引用位置、3bb3817で送信内容・回答・復元、77ab076でMCPと関係編集後の再起動、cd14ffaで変換中の入力を検査。以下は各修正時点のWindows実測。CIは実Codex、公開サイト、OS固有のIMEを実行しない。Windows日本語IMEはローカルの追加試験で確認した。
+010ab62時点の判定を見直した。21de776で切り抜きの画素と再起動前の別入力への複製、37a7404でWebタブと引用位置、3bb3817で送信内容・回答・復元、77ab076でMCPと関係編集後の再起動、cd14ffaで変換中の入力を検査。計画の26項目を反映したc16e89cで再試験した。各項目のコミットは[計画](plan.md)を参照。CIは実Codex、公開サイト、OS固有のIMEを実行しない。Windows日本語IMEはローカルの追加試験で確認した。
+
+### 26項目反映後の再試験
+
+Windowsでc16e89cのT01〜T12を再実行した際、T06で行内式だけが描画されても検査を通過することが判明した。独立行の数式の区切りを修正し、保存した実回答と新しい実接続の7操作で再検証。KaTeXの表示数とエラーを検査し、portable.mjsにも模擬回答の復元試験を追加した。T07はResetのアイコンが先頭のSVGになり、配色検査が失敗した。点を含む図の描画色と画素を照合するよう変更し、新規プロファイルで生成から再試験した。T07の証跡は再試験分。T08はこの再試験のバックアップを使用した。下表は修正後の判定。
 
 ## 全条件との照合
 
@@ -29,15 +33,15 @@ T01〜T12の対象操作を検証。Windowsローカルで実エージェント�
 |T09|PASS|isolation.mjs 実記事の指示を翻訳として実ACPへ渡し、別セッション読取拒否、保存データ不変、図のHTTP・file拒否と受信0件、無限ループ停止を確認。[実CodexのMCP取得](evidence/mcp.png)を確認。別の送信ID、許可外の引用IDの保存を拒否し、許可内も提案のみ。|
 |T10|PASS|Windows日本語IMEでHENKANN、Space、Enterを入力。[「変換」の確定](evidence/windows-ime.png)と未送信を確認。--screens --live とoffline.mjs --screensで1440/1024両テーマ、PDF200%、長い題名、Tab、Esc、Shift矢印、Chromiumの変換中にCtrl+Enterを押して未送信と入力保持を確認。reviewのwebは別描画の本文。|
 |T11|PASS|--outline でPDF埋込目次、文字サイズによる候補、Web見出し、引用元PDFを確認。追加試験で図と別PDFの式を選択して直接接続。図・概念・引用・式へ順に種別を変更。確認と章節編集後にプロセスを再起動し、原文復帰と編集保持を確認。解除後も再起動して再出現0件。4種類の関係を同時に保存し、再起動後に引用・式・概念・図の順と確認済み2件、未確認2件を照合した。|
-|T12|PASS|Windows・macOSのCIでv1→v2移行、破損配置隔離、確定保存後の強制終了、配置初期化、原本と保存コピーのハッシュ、拡張停止、未署名版、バックアップ再起動を確認。|
+|T12|PASS|Windows・macOSのCIでv1→v3移行、破損配置隔離、確定保存後の強制終了、配置初期化、原本と保存コピーのハッシュ、拡張停止、未署名版、バックアップ再起動を確認。|
 
 ## 再現
 
 READMEのビルド後、次の各コマンドを個別に実行する。実接続試験は既存のCodexログインと通信を使い、出力は毎回変わり得る。公開URL試験はGitHubのrobots.txtを読む。
 
 ```sh
-node --test tests/quote.test.mjs tests/widget.test.mjs
-node scripts/smoke.mjs --outline --public
+node --test tests/quote.test.mjs tests/widget.test.mjs tests/agent.test.mjs
+node scripts/smoke.mjs --outline --public --commands --links
 node scripts/smoke.mjs --live --screens
 node scripts/smoke.mjs --windows-ime
 node scripts/smoke.mjs --preferences
@@ -48,6 +52,7 @@ node scripts/smoke.mjs --figure
 node scripts/offline.mjs "<--figure が表示する Offline test profile のパス>" --screens
 node scripts/isolation.mjs
 node scripts/recovery.mjs
+node scripts/portable.mjs
 node scripts/package.mjs --test
 node scripts/perf.mjs
 ```
@@ -67,7 +72,7 @@ Windows、Core i9-10920X、100%表示。6.2のビルドで各1回の予熱後に
 
 ## 範囲外と制限
 
-[先行検証](decisions/000-p0-progress.md)は当時の記録。単ページ公式例とHeadless版の全項目同条件比較、Zotero取込、署名、再配布条件の最終確認は未完了。macOSはCI上の検証で、実機での実Codex、外部サイト、OS固有の日本語入力は未確認。公開配布は保留。
+[先行検証](decisions/000-p0-progress.md)は当時の記録。PDF比較は初回表示の測定終点が異なる。Zoteroはファイル取込と項目リンクに対応し、同期は対象外。署名、再配布条件の最終確認は未完了。macOSはCI上の検証で、実機での実Codex、外部サイト、OS固有の日本語入力は未確認。公開配布は保留。
 
 ## 計画別の検証記録
 
