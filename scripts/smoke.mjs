@@ -903,14 +903,14 @@ try {
         assert.ok(originalColors.length >= 8);
         const before = [];
         for (const plot of await plots.all()) before.push(await plot.screenshot());
-        await frame.getByText("配色", { exact: true }).click();
+        await frame.getByRole("button", { name: "配色", exact: true }).click();
         assert.notDeepEqual(await colors(), originalColors);
         assert.equal(await plots.count(), before.length);
         let changed = false;
         for (const [index, image] of before.entries())
           if (!image.equals(await plots.nth(index).screenshot())) changed = true;
         assert.ok(changed, "point plot pixels should change");
-        await frame.getByText("Reset", { exact: true }).click();
+        await frame.getByRole("button", { name: "Reset", exact: true }).click();
         await check("sx", 40);
       }
       console.log("T07 version", i + 1);

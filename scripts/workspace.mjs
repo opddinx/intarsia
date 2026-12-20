@@ -18,6 +18,9 @@ async function start() {
   app = await electron.launch({ args: [".", "--user-data-dir=" + profile] });
   p = await app.firstWindow();
   p.on("pageerror", (err) => console.log(err.message));
+  p.on("console", (msg) => {
+    if (msg.text().includes("配置を復元")) console.log(msg.text());
+  });
   p.setDefaultTimeout(6500);
 }
 const views = () =>
@@ -122,7 +125,7 @@ try {
   await add("projection.pdf", "within");
   await p.locator(".dv-tab").nth(3).waitFor();
   await p.getByLabel("配置先", { exact: true }).selectOption("above");
-  await click("移動");
+  await p.getByRole("button", { name: "移動", exact: true }).press("Enter");
   await p.waitForTimeout(750);
   assert.equal(await p.locator(".dv-groupview:visible").count(), 4);
   await p.getByLabel("配置の基準").selectOption({ index: 1 });
@@ -179,19 +182,33 @@ try {
   await shot("workspace-dark");
   await p.emulateMedia({ colorScheme: "light" });
   await p.waitForTimeout(250);
-  await p.screenshot({ path: "docs/evidence/workspace.png" });
-  const image = await app.evaluate(async ({ BrowserWindow }) =>
-    (
-      await BrowserWindow.getAllWindows()[0]
-        .contentView.children.find((v) => v.getVisible())
-        .webContents.capturePage()
-    )
-      .toPNG()
-      .toString("base64"),
-  );
-  await (
-    await import("node:fs/promises")
-  ).writeFile("docs/evidence/workspace-web.png", Buffer.from(image, "base64"));
+  const resize = (w, h) =>
+    app.evaluate(
+      ({ BrowserWindow }, size) =>
+        BrowserWindow.getAllWindows()[0].setContentSize(...size),
+      [w, h],
+    );
+  for (const [w, h] of [
+    [1024, 768],
+    [1440, 900],
+  ]) {
+    await resize(w, h);
+    await p.waitForTimeout(500);
+    const [[, web], [, figure]] = await visible(2);
+    for (const r of [web, figure]) {
+      assert.ok(
+        r.x >= 0 &&
+          r.y >= 0 &&
+          r.x + r.width <= w + 1 &&
+          r.y + r.height <= h + 1,
+      );
+    }
+    assert.ok(
+      web.y + web.height <= figure.y + 1 ||
+        figure.y + figure.height <= web.y + 1,
+    );
+    if (w === 1024) await shot("workspace-compact");
+  }
   await click("コマンド");
   await visible(0);
   await p.keyboard.press("Escape");
@@ -224,6 +241,26 @@ try {
     0,
   );
   if (process.argv.includes("--soak")) {
+    for (let i = 0; i < 12; i++) await add("メモ · 配置後のメモ", "within");
+    let tree;
+    for (let i = 0; i < 50; i++) {
+      const layout = await p.evaluate(() => window.host.read("layout"));
+      tree = layout.workspace?.tree;
+      if (tree?.grid.root.data[0].data.views?.length === 13) break;
+      await p.waitForTimeout(50);
+    }
+    assert.equal(Object.keys(tree.panels).length, 13);
+    assert.equal(tree.grid.root.data[0].data.views.length, 13);
+    await app.close();
+    await start();
+    await p.getByLabel("パネルのメモ").first().waitFor();
+    assert.equal(
+      await p.getByLabel("配置の基準").locator("option").count(),
+      13,
+    );
+    await click("配置をリセット");
+    await p.locator(".dv-tab").nth(1).waitFor({ state: "detached" });
+    console.log("13 tabs persisted and cleared");
     const cdp = await p.context().newCDPSession(p);
     for (let i = 0; i <= 50; i++) {
       if (i) {

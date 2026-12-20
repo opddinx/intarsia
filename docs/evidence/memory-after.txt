@@ -1,0 +1,190 @@
+heap 0 7890336 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+0 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 734312,
+  listeners: 7
+}
+heap 10 9219472 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+10 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 881680,
+  listeners: 7
+}
+heap 20 9337588 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+20 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 942996,
+  listeners: 7
+}
+heap 30 9423540 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+30 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 1001524,
+  listeners: 7
+}
+heap 40 9491948 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+40 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 988448,
+  listeners: 7
+}
+heap 50 9560504 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+50 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 1007004,
+  listeners: 7
+}
+heap 60 9608172 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+60 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 1005232,
+  listeners: 7
+}
+heap 70 9641052 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+70 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 1009228,
+  listeners: 7
+}
+heap 80 9688704 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+80 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 1004172,
+  listeners: 7
+}
+heap 90 9761828 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+90 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 995808,
+  listeners: 7
+}
+heap 100 9782272 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+100 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 1001768,
+  listeners: 7
+}
+heap 110 9813400 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+110 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 989344,
+  listeners: 7
+}
+heap 120 10142464 6199914 { documents: 1, nodes: 88, jsEventListeners: 192 }
+120 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 995640,
+  listeners: 7
+}
+open 323 478
+selection 21 57
+pane 39 58
+figure 586.5 679
+heap 0 9819828 6199921 { documents: 1, nodes: 101, jsEventListeners: 197 }
+0 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 987412,
+  listeners: 7
+}
+heap 10 10187240 6199921 { documents: 1, nodes: 101, jsEventListeners: 197 }
+10 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 993392,
+  listeners: 7
+}
+heap 20 10208696 6199921 { documents: 1, nodes: 101, jsEventListeners: 197 }
+20 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 985172,
+  listeners: 7
+}
+heap 30 10181020 6199900 { documents: 1, nodes: 101, jsEventListeners: 197 }
+30 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 986036,
+  listeners: 7
+}
+heap 40 10175080 6199900 { documents: 1, nodes: 101, jsEventListeners: 197 }
+40 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 993936,
+  listeners: 7
+}
+heap 50 10214204 6199900 { documents: 1, nodes: 101, jsEventListeners: 197 }
+50 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 989444,
+  listeners: 7
+}
+heap 60 10233812 6199900 { documents: 1, nodes: 101, jsEventListeners: 197 }
+60 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 988468,
+  listeners: 7
+}
+heap 70 10511776 6199900 { documents: 1, nodes: 101, jsEventListeners: 197 }
+70 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 999492,
+  listeners: 7
+}
+heap 80 10519012 6199900 { documents: 1, nodes: 101, jsEventListeners: 197 }
+80 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 999448,
+  listeners: 7
+}
+heap 90 10539196 6199900 { documents: 1, nodes: 101, jsEventListeners: 197 }
+90 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 996908,
+  listeners: 7
+}
+heap 100 10541268 6199900 { documents: 1, nodes: 101, jsEventListeners: 197 }
+100 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 991228,
+  listeners: 7
+}
+heap 110 10536308 6199900 { documents: 1, nodes: 101, jsEventListeners: 197 }
+110 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 999876,
+  listeners: 7
+}
+heap 120 10543552 6199900 { documents: 1, nodes: 101, jsEventListeners: 197 }
+120 {
+  subscriptions: [ 1, 1, 1, 1, 1 ],
+  processes: 5,
+  kib: 997824,
+  listeners: 7
+}
+open 1229.5 1734
+selection 80 147
+pane 132.5 249
+figure 594 690

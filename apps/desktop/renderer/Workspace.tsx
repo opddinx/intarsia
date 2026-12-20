@@ -270,11 +270,15 @@ function Dock(props: Props) {
   function persist() {
     const dock = api.current;
     if (!dock || !dock.getPanel("primary")) return;
-    latest.current.save({
-      tree: dock.toJSON(),
-      offsets: offsets.current,
-      urls: urls.current,
-    });
+    // Dockview may reuse its panels map while the grid is a snapshot.
+    // Keep membership and geometry from the same layout event.
+    latest.current.save(
+      structuredClone({
+        tree: dock.toJSON(),
+        offsets: offsets.current,
+        urls: urls.current,
+      }),
+    );
   }
   function changed() {
     clearTimeout(timer.current);
@@ -325,10 +329,14 @@ function Dock(props: Props) {
     try {
       if (props.initial?.tree) dock.fromJSON(props.initial.tree);
       if (!dock.getPanel("primary")) reset();
-    } catch {
+    } catch (error) {
+      console.warn("配置を復元できません", error);
       reset();
     }
-    dock.onDidLayoutChange(changed);
+    dock.onDidLayoutChange(({ reasons }) => {
+      changed();
+      if (!disposed && reasons.has("structure")) persist();
+    });
     dock.onDidRemovePanel((p) => {
       if (p.id === "primary" && !disposed) latest.current.onExit();
       delete offsets.current[p.id];
@@ -391,6 +399,7 @@ function Dock(props: Props) {
         position: { referencePanel: ref, direction: direction as any },
       });
     changed();
+    persist();
   }
   return (
     <div className="workspace">
@@ -452,9 +461,12 @@ function Dock(props: Props) {
         <button onClick={maximize}>最大化・復帰</button>
         <button
           onClick={() => {
-            for (const p of [...api.current!.panels])
-              if (p.id !== "primary") p.api.close();
-            api.current?.getPanel("primary")?.api.exitMaximized();
+            const dock = api.current!;
+            for (const panel of [...dock.panels])
+              if (panel.id !== "primary") panel.api.close();
+            dock.getPanel("primary")?.api.exitMaximized();
+            target("primary");
+            persist();
             changed();
           }}
         >

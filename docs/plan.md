@@ -25,7 +25,7 @@ Headless版で連続表示を確認。単ページの公式例はページ境界
 
 ## P1　毎日使える閲覧面
 
-資料タブ、倍率、Web履歴、SQLiteの配置保存を追加。WindowsでPDFの2番目のJをドラッグし右側への転送を確認。PDFの全文検索と縦横の分割を確認。副ペインはPDF専用。
+資料タブ、倍率、Web履歴、SQLiteの配置保存を追加。WindowsでPDFの2番目のJをドラッグし右側への転送を確認。PDFの全文検索と縦横の分割を確認。副ペインもPDFとWebに対応。自由配置ではDockview 8.11.1でPDF、Web、メモ、保存図を追加・移動・復元。[再検証とメモリ計測](results.md#自由配置と連続使用)を参照。
 
 - [x] 1.1 [0beb7b1](https://github.com/opddinx/intarsia/commit/0beb7b1) DESIGN.mdのトークン、タイトルバー、タブ、コマンドパレット、キーバインド、設定、ダークモードを構築。初回と前回復元を分ける。
 - [x] 1.2 [abb0bb9](https://github.com/opddinx/intarsia/commit/abb0bb9) PDFをファイル選択、ドロップ、最近の資料から開く。連続表示、倍率、幅合わせ、ページ指定、検索、目次、内部リンク、履歴、矩形取得を実装。

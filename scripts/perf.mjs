@@ -73,7 +73,8 @@ try {
       await p.waitForTimeout(150);
       if (i % 10 === 0 || i === rounds) {
         if (process.env.INTARSIA_ROUNDS) {
-          await cdp.send("HeapProfiler.collectGarbage");
+          if (!process.argv.includes("--natural-gc"))
+            await cdp.send("HeapProfiler.collectGarbage");
           const { usedSize, backingStorageSize } = await cdp.send(
             "Runtime.getHeapUsage",
           );

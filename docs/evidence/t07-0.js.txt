@@ -1,130 +1,123 @@
 (() => {
-  const match = String(window.selectionText || "").match(/(\d+(?:\.\d+)?)\s*[·×*]?\s*x\s*\/\s*z/i);
-  const initialF = match ? Math.max(200, Math.min(1200, +match[1])) : 800;
+  const m = String(window.selectionText || "").normalize("NFKC").match(/(\d+(?:\.\d+)?)\s*[×·*]?\s*x\s*\/\s*z/i);
+  const initialF = m ? Math.min(1200, Math.max(200, +m[1])) : 800;
 
   document.body.innerHTML = `
-    <style>
-      *{box-sizing:border-box}
-      body{margin:0;background:#f6f8fb;color:#203047;font:14px system-ui,sans-serif}
-      main{max-width:900px;margin:auto;padding:20px}
-      h2{font-size:19px;margin:0 0 6px}
-      .formula{color:#60718a;font:15px Georgia,serif;margin-bottom:18px}
-      .controls,.views,.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-      label,section,.stat{background:white;border:1px solid #dfe5ee;border-radius:12px;padding:14px}
-      label{display:grid;grid-template-columns:1fr auto;gap:10px}
-      output,strong{color:#1667b8;font-variant-numeric:tabular-nums}
-      input{grid-column:1/-1;width:100%;margin:0;accent-color:#1675cd}
-      .views,.stats{margin-top:12px}
-      h3{font-size:14px;margin:0 0 5px}
-      svg{display:block;width:100%;height:auto;overflow:visible}
-      svg text{font:12px system-ui,sans-serif;fill:#708198}
-      .stat{display:flex;align-items:center;justify-content:space-between}
-      strong{font-size:21px}
-      small{color:#708198;font-size:12px}
-      .note{text-align:center;margin-top:13px;color:#60718a;font-size:12px}
-      @media(max-width:480px){main{padding:10px}section,label,.stat{padding:9px}.views,.controls,.stats{gap:7px}h3{font-size:12px}strong{font-size:17px}}
-    </style>
-    <main>
-      <h2>3D点群と透視投影</h2>
-      <div class="formula">π(x,y,z) = (fx/z, fy/z)　 Σ′ = J Σ Jᵀ</div>
-      <div class="controls">
-        <label>奥行き z <output id="zv"></output>
-          <input type="range" id="z" min="1" max="10" step="0.1" value="4">
-        </label>
-        <label>焦点距離 f <output id="fv"></output>
-          <input type="range" id="f" min="200" max="1200" step="1" value="${initialF}">
-        </label>
-      </div>
-      <div class="views">
-        <section><h3>3D点群 <small>固定8点</small></h3>
-          <svg id="cloud" viewBox="0 0 340 280" role="img" aria-label="奥行き方向に移動する8点の立体図"></svg>
-          <small>平均 (0, 0, z) ・ 各軸の ±1σ</small>
-        </section>
-        <section><h3>投影楕円 <small>1σ</small></h3>
-          <svg id="projection" viewBox="0 0 340 280" role="img" aria-label="透視投影した8点と共分散楕円"></svg>
-          <small>青点は透視投影、楕円は線形近似</small>
-        </section>
-      </div>
-      <div class="stats">
-        <div class="stat">σX <div><strong id="sx"></strong> <small>px</small></div></div>
-        <div class="stat">σY <div><strong id="sy"></strong> <small>px</small></div></div>
-      </div>
-      <div class="note">Σ = diag(0.04, 0.01, 0.01)　｜　σX = 0.2f/z　 σY = 0.1f/z</div>
-    </main>`;
+  <style>
+    body{margin:0;background:#f7f9fc;color:#203149;font:14px system-ui,sans-serif}
+    main{max-width:900px;margin:auto;padding:18px}
+    h2{font-size:18px;margin:0 0 6px}
+    .sub{color:#64748b;font-size:12px}
+    .controls,.views{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+    label,section{background:white;border:1px solid #dce4ee;border-radius:12px;padding:14px;min-width:0}
+    output{float:right;color:#1769b0;font-weight:600;font-variant-numeric:tabular-nums}
+    input{width:100%;margin:12px 0 0;accent-color:#2479bd}
+    h3{font-size:14px;margin:0}
+    svg{width:100%;display:block;overflow:visible}
+    svg text{font:12px system-ui,sans-serif;fill:#64748b}
+    .stats{display:flex;justify-content:center;gap:20px;font-variant-numeric:tabular-nums}
+    b{color:#087f78}
+    footer{margin-top:14px;text-align:center;color:#64748b;font-size:12px}
+    @media(max-width:480px){main{padding:10px}.views,.controls{gap:6px}section,label{padding:8px}.stats{gap:6px;font-size:11px;flex-wrap:wrap}}
+  </style>
+  <main>
+    <h2>3D点群と透視投影</h2>
+    <div class="sub">π(x, y, z) = (fx/z, fy/z)　｜　Σ′ = J Σ Jᵀ</div>
+    <div class="controls">
+      <label>奥行き z <output id="zv"></output>
+        <input type="range" id="z" min="1" max="10" step="0.1" value="4">
+      </label>
+      <label>焦点距離 f <output id="fv"></output>
+        <input type="range" id="f" min="200" max="1200" step="1" value="${initialF}">
+      </label>
+    </div>
+    <div class="views">
+      <section>
+        <h3>3D空間・固定8点</h3>
+        <svg id="space" viewBox="0 0 340 280"></svg>
+        <div class="sub" id="mean" style="text-align:center"></div>
+      </section>
+      <section>
+        <h3>投影面・1σ楕円</h3>
+        <svg id="plane" viewBox="0 0 340 280"></svg>
+        <div class="stats">
+          <span>σX = <b id="sx"></b> px</span>
+          <span>σY = <b id="sy"></b> px</span>
+        </div>
+      </section>
+    </div>
+    <footer>Σ = diag(0.04, 0.01, 0.01)　｜　青点は実際の投影位置、緑は一次近似</footer>
+  </main>`;
 
   const $ = id => document.getElementById(id);
-  const offsets = Array.from({length:8}, (_,i) => [
-    i & 1 ? .2 : -.2,
-    i & 2 ? .1 : -.1,
-    i & 4 ? .1 : -.1
-  ]);
-  const line = (a,b,c="#cbd5e1",w=1,d="") =>
-    `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}"/>`;
-  const dot = (p,r,c) =>
-    `<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${c}" stroke="white" stroke-width="1.3"/>`;
-  const text = (x,y,t,anchor="middle") =>
-    `<text x="${x}" y="${y}" text-anchor="${anchor}">${t}</text>`;
+  const line = (x1,y1,x2,y2,c="#cbd5e1",extra="") =>
+    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" ${extra}/>`;
+  const dot = (x,y,r=4,c="#2479bd") =>
+    `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="white" stroke-width="1.2"/>`;
+  const text = (x,y,s,anchor="middle") =>
+    `<text x="${x}" y="${y}" text-anchor="${anchor}">${s}</text>`;
 
   function draw() {
     const z = +$("z").value, f = +$("f").value;
     const sx = .2*f/z, sy = .1*f/z;
     $("zv").textContent = z.toFixed(1);
-    $("fv").textContent = f+" px";
-    $("sx").textContent = +sx.toFixed(2);
-    $("sy").textContent = +sy.toFixed(2);
+    $("fv").textContent = f + " px";
+    $("sx").textContent = sx.toFixed(2);
+    $("sy").textContent = sy.toFixed(2);
+    $("mean").textContent = `平均 (0, 0, ${z.toFixed(1)})`;
 
-    const points = offsets.map(([x,y,d]) => [x,y,z+d]);
-    const iso = (x,y,d) => [69+19*d+225*x,211-13*d-225*y+68*x];
-    const origin = iso(0,0,0), center = iso(0,0,z);
-    const projected3 = points.map(p => iso(...p));
+    const points = [];
+    for (const i of [-1,1])
+      for (const j of [-1,1])
+        for (const k of [-1,1])
+          points.push([.2*i,.1*j,z+.1*k]);
+
+    const project3 = ([x,y,d]) =>
+      [46+23*d+155*x, 220-13*d+62*x-160*y];
+    const p = points.map(project3);
+    const center = project3([0,0,z]);
     let a = "";
-    for(let i=0;i<=10;i+=2){
-      a += line(iso(-.24,0,i),iso(.24,0,i),"#e4eaf2");
-      const p = iso(0,0,i);
-      a += text(p[0]-12,p[1]-9,i);
+    for(let d=0;d<=10;d+=2){
+      const [x,y] = project3([0,0,d]);
+      a += line(x-3,y-5,x+3,y+5) + text(x+5,y+19,d);
     }
-    a += line(origin,iso(0,0,11),"#91a3bb",1.5);
-    a += line(iso(-.25,0,0),iso(.35,0,0),"#91a3bb",1.5);
-    a += line(origin,iso(0,.38,0),"#91a3bb",1.5);
-    a += text(291,65,"z")+text(157,244,"x")+text(58,119,"y");
-    projected3.forEach((p,i) => {
-      if(i<4) a += line(origin,p,"#b4cce5",1,"4 4");
-      for(const bit of [1,2,4]){
-        if(!(i&bit)) a += line(p,projected3[i|bit],"#659bd1",1.6);
-      }
-    });
-    a += dot(origin,4,"#34475e")+text(69,265,"カメラ");
-    projected3.forEach((p,i) => a += dot(p,4.6,i&4?"#65abe7":"#1268ba"));
-    a += dot(center,4,"#ed8a34");
-    a += text(center[0],center[1]-47,`z = ${z.toFixed(1)}`);
-    $("cloud").innerHTML = a;
+    a += line(46,220,299,77,"#94a3b8")
+       + text(309,75,"z")
+       + line(46,220,108,245,"#94a3b8")
+       + text(119,250,"x")
+       + line(46,220,46,156,"#94a3b8")
+       + text(46,145,"y");
+    for(const [x,y] of p)
+      a += line(46,220,x,y,"#c5dff5",'stroke-dasharray="4 4"');
+    for(let i=0;i<8;i++)
+      for(const bit of [1,2,4])
+        if(!(i&bit)) a += line(...p[i],...p[i|bit],"#6fa4cf",'stroke-width="1.5"');
+    a += dot(46,220,5,"#334155") + text(46,265,"カメラ");
+    for(const [x,y] of p) a += dot(x,y,4.5);
+    a += dot(...center,3.5,"#087f78");
+    $("space").innerHTML = a;
 
-    const cx=170, cy=140, scale=.58;
-    const screen = (x,y,d) => [cx+scale*f*x/d,cy-scale*f*y/d];
+    const scale = .6, cx = 170, cy = 140;
     let b = "";
-    for(let i=-200;i<=200;i+=50){
-      const t=i*scale;
-      b += line([cx+t,16],[cx+t,264],"#e8edf4");
-      b += line([20,cy+t],[320,cy+t],"#e8edf4");
-      if(i && i%100===0){
-        b += text(cx+t,cy+16,i);
-        b += text(cx-7,cy-t+4,i,"end");
-      }
+    for(let n=-250;n<=250;n+=50){
+      const x = cx+n*scale;
+      b += line(x,20,x,260,n===0?"#94a3b8":"#edf1f6");
+      if(n%100===0 && n!==0) b += text(x,cy+17,n);
     }
-    b += line([14,cy],[326,cy],"#9bacc1",1.3);
-    b += line([cx,10],[cx,270],"#9bacc1",1.3);
-    b += text(326,cy-8,"X")+text(cx+12,15,"Y");
-    b += `<ellipse cx="${cx}" cy="${cy}" rx="${sx*scale}" ry="${sy*scale}" fill="#14b8a6" fill-opacity=".14" stroke="#0d9488" stroke-width="2.4"/>`;
-    b += line([cx,cy],[cx+sx*scale,cy],"#0d9488",2);
-    b += line([cx,cy],[cx,cy-sy*scale],"#0d9488",2);
-    points.forEach((p,i) => {
-      b += dot(screen(...p),3.8,i&4?"#65abe7":"#1268ba");
-    });
-    b += dot([cx,cy],3.3,"#ed8a34");
-    b += text(319,276,"px","end");
-    $("projection").innerHTML = b;
+    for(let n=-200;n<=200;n+=50){
+      const y = cy-n*scale;
+      b += line(20,y,320,y,n===0?"#94a3b8":"#edf1f6");
+      if(n%100===0 && n!==0) b += text(cx-7,y+4,n,"end");
+    }
+    b += text(326,133,"X") + text(183,15,"Y")
+       + `<ellipse cx="${cx}" cy="${cy}" rx="${sx*scale}" ry="${sy*scale}" fill="#14b8a633" stroke="#0d9488" stroke-width="2.5"/>`
+       + line(cx,cy,cx+sx*scale,cy,"#0d9488",'stroke-width="2"')
+       + line(cx,cy,cx,cy-sy*scale,"#0d9488",'stroke-width="2"');
+    for(const [x,y,d] of points)
+      b += dot(cx+scale*f*x/d,cy-scale*f*y/d,3.5);
+    b += dot(cx,cy,3,"#087f78");
+    $("plane").innerHTML = b;
   }
-
   $("z").addEventListener("input",draw);
   $("f").addEventListener("input",draw);
   draw();
