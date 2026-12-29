@@ -599,7 +599,10 @@ try {
     );
     await page.getByLabel("読解操作の設定").click();
     await page.getByText("初期値に戻す").click();
+    assert.ok(await page.getByLabel("補足を表示").isChecked());
+    assert.equal(await page.getByLabel("回答言語").inputValue(), "");
     await page.getByText("設定を保存").click();
+    await page.getByText("設定を保存").waitFor({state:"detached"});
     await page.getByText("補足", { exact: true }).waitFor();
     await page.getByText("ペインを閉じる").click();
     console.log("Preferences PASS");

@@ -32,5 +32,7 @@ jobs:
         with:
           name: display-${{ matrix.os }}
           path: .local/dpi-*.png
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 3
       - run: node scripts/package.mjs --test
