@@ -53,12 +53,34 @@ addEventListener("keydown", (e) => {
     ipcRenderer.send("web:layout", "dismiss");
 });
 let queued = false;
+let anchor, width = innerWidth;
+function readingPosition() {
+  if (width !== innerWidth && anchor?.range.startContainer.isConnected) {
+    const rect = anchor.range.getClientRects()[0];
+    if (rect && scrollY > 0 && Math.abs(rect.top - anchor.top) > 1)
+      window.scrollBy({ top: rect.top - anchor.top, behavior: "instant" });
+  }
+  width = innerWidth;
+  anchor = null;
+  if (!scrollY) return;
+  const range = document.caretRangeFromPoint(width / 2, 24);
+  const rect = range?.getClientRects()[0];
+  if (rect && rect.top > -32 && rect.top < 80)
+    anchor = { range, top: rect.top };
+}
 function moved() {
   if (queued) return;
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    ipcRenderer.send("web:layout", "refresh");
+    readingPosition();
+    let chapter = 1;
+    const headings = document.querySelectorAll("h1,h2,h3,h4,h5,h6");
+    for (let i = 0; i < Math.min(headings.length, 200); i++) {
+      const box = headings[i].getBoundingClientRect();
+      if (box.height && box.top <= 48) chapter = i + 1;
+    }
+    ipcRenderer.send("web:layout", "refresh", chapter);
   });
 }
 addEventListener("scroll", moved, true);

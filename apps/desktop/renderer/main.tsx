@@ -796,11 +796,14 @@ function App() {
     if (next) B(next.id);
   }, [position.page, id]);
   const chapters = doc?.outline || [];
+  const [webChapter, setWebChapter] = useState({ tab: "", page: 1 });
+  const readingPage = doc?.url
+    ? webChapter.tab === id ? webChapter.page : 1
+    : position.page;
   const chapterIndex = chapters.reduce(
     (last, h, i) =>
-      h.page <= position.page &&
-      (last < 0 || chapters[last].page < h.page) &&
-      (!doc?.url || i === 0)
+      h.page <= readingPage &&
+      (last < 0 || chapters[last].page < h.page)
         ? i
         : last,
     -1,
@@ -824,7 +827,11 @@ function App() {
     sel?.doc.url && sel.tab?.startsWith("pane:") ? sel.tab : undefined;
   useEffect(
     () =>
-      api.webLayout((tab: string, action: string) => {
+      api.webLayout((tab: string, action: string, page: number) => {
+        if (tab === current.current && action === "refresh")
+          setWebChapter((old) =>
+            old.tab === tab && old.page === page ? old : { tab, page },
+          );
         if (tab === (auxiliary || current.current) && action === "dismiss")
           setQuick("");
       }),

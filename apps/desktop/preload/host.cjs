@@ -18,7 +18,7 @@ contextBridge.exposeInMainWorld("host", {
   restoreScroll: (url, y) => ipcRenderer.invoke("web:scroll", url, y),
   lines: (id, url, refs) => ipcRenderer.invoke("web:lines", id, url, refs),
   webLayout(fn) {
-    const listener = (_, id, action) => fn(id, action);
+    const listener = (_, id, action, chapter) => fn(id, action, chapter);
     ipcRenderer.on("web-layout", listener);
     return () => ipcRenderer.removeListener("web-layout", listener);
   },

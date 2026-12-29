@@ -14,6 +14,8 @@ app.whenReady().then(() => {
   win = new BrowserWindow({
     width: 1440,
     height: 900,
+    // Exercise the full reference layout even on smaller virtual CI displays.
+    enableLargerThanScreen: process.env.GITHUB_ACTIONS === "true",
     title: "Intarsia",
     webPreferences: {
       preload: path.join(__dirname, "../preload/host.cjs"),
@@ -565,7 +567,7 @@ app.whenReady().then(() => {
     db.prepare("INSERT OR IGNORE INTO imported_pdfs VALUES(?)").run(id);
     return { id, name };
   }
-  ipcMain.on("web:layout", (e, action) => {
+  ipcMain.on("web:layout", (e, action, chapter) => {
     const browser = senderView(e.sender);
     if (
       !browser?.getVisible() ||
@@ -578,6 +580,7 @@ app.whenReady().then(() => {
       "web-layout",
       [...views].find(([, v]) => v === browser)?.[0],
       action,
+      Number.isInteger(chapter) && chapter > 0 && chapter <= 200 ? chapter : 1,
     );
   });
   ipcMain.handle("web:lines", async (e, id, url, refs) => {
