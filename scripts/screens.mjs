@@ -13,7 +13,7 @@ export async function screens(app, p, state) {
       await p.emulateMedia({ colorScheme });
       await p.waitForTimeout(160);
       if (
-        ["article", "translation", "missing"].includes(state) &&
+        ["article", "translation", "missing", "alignment"].includes(state) &&
         process.platform === "win32"
       ) {
         // page.screenshot omits Electron's separate WebContentsView.

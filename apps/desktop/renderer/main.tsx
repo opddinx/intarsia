@@ -1,3 +1,4 @@
+import { AnnotationRail } from "./AnnotationRail";
 import { SelectionTools } from "./SelectionTools";
 import {
   PanelLeft,
@@ -213,6 +214,7 @@ function App() {
   }
   const saveSeq = useRef(0);
   function save(n: Note) {
+    setQuick("");
     const ticket = ++saveSeq.current;
     const next = [n, ...notes.filter((x) => x.id !== n.id)];
     B(n.id);
@@ -228,6 +230,7 @@ function App() {
     );
   }
   async function reveal(a: Anchor) {
+    setQuick("");
     if (doc?.id !== a.doc.id || doc?.url !== a.doc.url || !a.doc.url)
       await open({
         ...a.doc,
@@ -538,6 +541,7 @@ function App() {
     };
     A(item);
     remember((old) => ({ ...old, [pane]: item }));
+    setQuick(d.url ? item.id : "");
     P(true);
   };
   const [expanded, expand] = useState(false);
@@ -706,6 +710,17 @@ function App() {
     if (next) B(next.id);
   }, [position.page, id]);
   const [quick, setQuick] = useState("");
+  const [extra, showExtra] = useState("");
+  const auxiliary =
+    sel?.doc.url && sel.tab?.startsWith("pane:") ? sel.tab : undefined;
+  useEffect(
+    () =>
+      api.webLayout((tab: string, action: string) => {
+        if (tab === (auxiliary || current.current) && action === "dismiss")
+          setQuick("");
+      }),
+    [auxiliary],
+  );
   function pick(s: any) {
     if (current.current !== doc?.id) return;
     if (repair) B(repair.note);
@@ -723,6 +738,7 @@ function App() {
     setRemote("");
     E("");
     setCrop(false);
+    setQuick("");
     if (currentInit.current && !pair?.pinned) setPair(null);
     const previous = area.current?.querySelector("[data-viewport]");
     if (previous && id) offsets.current[id] = previous.scrollTop;
@@ -924,6 +940,10 @@ function App() {
           setDraft(undefined);
           return;
         }
+        if (extra && extra === quick) {
+          showExtra("");
+          return;
+        }
         if (placing && free) {
           setPlacing(false);
           return;
@@ -937,8 +957,9 @@ function App() {
     }
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [palette, draft, table, placing, free]);
+  }, [palette, draft, table, placing, free, extra, quick]);
   const focusUrl = () => {
+    setQuick("");
     if (!doc?.url) open();
     requestAnimationFrame(() =>
       document.querySelector<HTMLInputElement>('[aria-label="URL"]')?.select(),
@@ -1010,6 +1031,34 @@ function App() {
       Q(false);
     }
   }
+  const webTools = !!(
+    panel &&
+    (auxiliary || (doc?.url && sel?.doc.id === id)) &&
+    quick &&
+    sel.id === quick
+  );
+  const primary = sel?.image ? ["図解", "質問"] : ["訳す", "短く", "補足"];
+  const readingActions = (more = false) => (
+    <div className="actions">
+      {Object.entries(registered(options))
+        .filter(
+          ([name]) =>
+            !options.hidden.includes(name) &&
+            (!webTools || primary.includes(name) !== more),
+        )
+        .map(([name, value]) => (
+          <button
+            key={name}
+            onClick={() => {
+              setQuick("");
+              invokeAction(name, value);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+    </div>
+  );
   const commands: [string, string, () => void][] = [
     ...(["左", "右"] as const).flatMap(
       (dir, i): [string, string, () => void][] => {
@@ -1092,7 +1141,7 @@ function App() {
     <form className="address" onSubmit={web}>
       <Globe />
       <input
-        autoFocus
+        autoFocus={!doc}
         aria-label="URL"
         placeholder="https://"
         value={url}
@@ -1121,6 +1170,8 @@ function App() {
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || !matches.length) return;
               if (e.key === "Enter") {
+                // The selected command may mount and focus the URL form.
+                e.preventDefault();
                 command(null);
                 matches[cursor]?.[2]();
               }
@@ -1359,14 +1410,62 @@ function App() {
           className="icon"
           aria-expanded={panel}
           title={panel ? "ペインを閉じる" : "メモ"}
-          onClick={() => P(!panel)}
+          onClick={() => {
+            setQuick("");
+            P(!panel);
+          }}
         >
           <PanelRight />
           {panel ? "ペインを閉じる" : "メモ"}
         </button>
       </header>
       <nav>
-        {doc?.url ? (
+        {webTools ? (
+          <div className="webSelection" role="toolbar" aria-label="Web選択操作">
+            {readingActions()}
+            <button
+              onClick={() => {
+                setQuick("");
+                save({ id: crypto.randomUUID(), body: "", refs: [sel] });
+              }}
+            >
+              <SquarePen />
+              メモ
+            </button>
+            <button
+              aria-expanded={extra === quick}
+              aria-label="その他の読解操作"
+              onClick={() => showExtra(extra === quick ? "" : quick)}
+            >
+              …
+            </button>
+            {extra === quick && (
+              <>
+                {readingActions(true)}
+                <button
+                  aria-pressed={kept.includes(sel.id)}
+                  onClick={() => {
+                    if (!refs.some((r) => r.id === sel.id)) R([...refs, sel]);
+                    keep(
+                      kept.includes(sel.id)
+                        ? kept.filter((k) => k !== sel.id)
+                        : [...kept, sel.id],
+                    );
+                  }}
+                >
+                  {kept.includes(sel.id) ? "固定解除" : "選択を固定"}
+                </button>
+              </>
+            )}
+            <button
+              aria-label="文書操作に戻る"
+              title="文書操作に戻る"
+              onClick={() => setQuick("")}
+            >
+              <X />
+            </button>
+          </div>
+        ) : doc?.url ? (
           <>
             {["back", "forward", "reload"].map((x, i) => (
               <button
@@ -2075,28 +2174,39 @@ function App() {
               </div>
             )}
             <div className="reader primaryReader" ref={area}>
-              {panel && !free && !doc?.url && quick && quick === sel?.id && (
-                <SelectionTools
-                  key={quick}
-                  image={!!sel.image}
-                  hidden={options.hidden}
-                  run={(key) => {
-                    setQuick("");
-                    if (key === "メモ")
-                      save({ id: crypto.randomUUID(), body: "", refs: [sel] });
-                    else if (key === "その他")
-                      document
-                        .querySelector<HTMLButtonElement>(".actions button")
-                        ?.focus();
-                    else {
-                      invokeAction(key, actions[key]);
-                      document
-                        .querySelector<HTMLTextAreaElement>("[aria-label=指示]")
-                        ?.focus();
-                    }
-                  }}
-                />
-              )}
+              {panel &&
+                !free &&
+                !doc?.url &&
+                !auxiliary &&
+                quick &&
+                quick === sel?.id && (
+                  <SelectionTools
+                    key={quick}
+                    image={!!sel.image}
+                    hidden={options.hidden}
+                    run={(key) => {
+                      setQuick("");
+                      if (key === "メモ")
+                        save({
+                          id: crypto.randomUUID(),
+                          body: "",
+                          refs: [sel],
+                        });
+                      else if (key === "その他")
+                        document
+                          .querySelector<HTMLButtonElement>(".actions button")
+                          ?.focus();
+                      else {
+                        invokeAction(key, actions[key]);
+                        document
+                          .querySelector<HTMLTextAreaElement>(
+                            "[aria-label=指示]",
+                          )
+                          ?.focus();
+                      }
+                    }}
+                  />
+                )}
 
               {shot && (
                 <img
@@ -2167,6 +2277,17 @@ function App() {
                   tools={tools}
                   go={go}
                   hit={hit}
+                  lineRefs={
+                    panel
+                      ? [...notes, ...turns].flatMap((n) =>
+                          n.deleted || n.pinned
+                            ? []
+                            : n.refs.filter(
+                                (a: Anchor) => a.doc.id === id && a.rects,
+                              ),
+                        )
+                      : []
+                  }
                   annotations={notes
                     .filter((n) => !n.deleted)
                     .flatMap((n) =>
@@ -2219,25 +2340,15 @@ function App() {
                 <button
                   title="閉じる"
                   aria-label="ノートを閉じる"
-                  onClick={() => P(false)}
+                  onClick={() => {
+                    setQuick("");
+                    P(false);
+                  }}
                 >
                   <X />
                 </button>
               </div>
-              <div className="actions">
-                {Object.entries(registered(options))
-                  .filter(([name]) => !options.hidden.includes(name))
-                  .map(([name, value]) => (
-                    <button
-                      key={name}
-                      onClick={() => {
-                        invokeAction(name, value);
-                      }}
-                    >
-                      {name}
-                    </button>
-                  ))}
-              </div>
+              {!webTools && readingActions()}
               {draft && (
                 <form
                   style={{ display: "grid", gap: 8, padding: "12px 0" }}
@@ -2641,106 +2752,113 @@ function App() {
                       ))}
                 </>
               )}
-              {notes.map((n) => (
-                <div key={n.id}>
-                  <button
-                    onClick={() =>
-                      n.deleted ? save({ ...n, deleted: false }) : B(n.id)
-                    }
-                  >
-                    {n.deleted
-                      ? "削除を取り消す"
-                      : (n.pinned ? "固定 · " : "") +
-                        (n.body || n.refs[0]?.exact || "無題")}
-                  </button>
-                </div>
-              ))}
-              {turns.some((t) => t.owner && t.owner !== id) && (
-                <button
-                  aria-pressed={history}
-                  onClick={() => showHistory(!history)}
-                >
-                  {history ? "この資料の回答" : "全資料の回答"}
-                </button>
-              )}
-              {turns
-                .filter(
-                  (t) =>
-                    !t.owner ||
-                    t.owner === id ||
-                    history ||
-                    active?.parent === t.id,
-                )
-                .map((t) => (
-                  <article key={t.id} id={t.id}>
-                    <strong>{t.prompt}</strong>
-                    {t.calls?.length > 0 && (
-                      <small> · MCP {t.calls.length}件</small>
-                    )}
-                    {t.proposals?.map((proposed: any, index: number) => {
-                      const ref = t.refs.find(
-                        (a: Anchor) => a.id === proposed.id,
-                      );
-                      if (!ref) return null;
-                      return proposed.name === "reader_reveal" ? (
-                        <button key={index} onClick={() => reveal(ref)}>
-                          提案箇所へ
-                        </button>
-                      ) : (
-                        <div key={index}>
-                          {proposed.body}
-                          <button
-                            onClick={() =>
-                              save({
-                                id: crypto.randomUUID(),
-                                parent: t.id,
-                                body: proposed.body,
-                                refs: [ref],
-                              })
-                            }
-                          >
-                            提案を保存
-                          </button>
-                        </div>
-                      );
-                    })}
-                    {t.refs.map((a: Anchor) => (
-                      <button key={a.id} onClick={() => reveal(a)}>
-                        {a.doc.name}
-                      </button>
-                    ))}
-                    <div className="answer">
-                      <Answer text={t.answer} />
-                    </div>
+              <AnnotationRail
+                pane={auxiliary}
+                doc={auxiliary ? sel.doc : doc}
+                area={area}
+                items={[...notes, ...turns]}
+              >
+                {notes.map((n) => (
+                  <div key={n.id} data-annotation={n.id}>
                     <button
-                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() =>
-                        save({
-                          id: crypto.randomUUID(),
-                          parent: t.id,
-                          body: selectedAnswer(t.id) || t.answer,
-                          refs: t.refs,
-                        })
+                        n.deleted ? save({ ...n, deleted: false }) : B(n.id)
                       }
                     >
-                      回答を保存
+                      {n.deleted
+                        ? "削除を取り消す"
+                        : (n.pinned ? "固定 · " : "") +
+                          (n.body || n.refs[0]?.exact || "無題")}
                     </button>
-                    <button
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        F((selectedAnswer(t.id) || t.answer) + "\n");
-                        R(structuredClone(t.refs));
-                        document
-                          .querySelector<HTMLTextAreaElement>(
-                            "[aria-label=指示]",
-                          )
-                          ?.focus();
-                      }}
-                    >
-                      追加質問
-                    </button>
-                  </article>
+                  </div>
                 ))}
+                {turns.some((t) => t.owner && t.owner !== id) && (
+                  <button
+                    aria-pressed={history}
+                    onClick={() => showHistory(!history)}
+                  >
+                    {history ? "この資料の回答" : "全資料の回答"}
+                  </button>
+                )}
+                {turns
+                  .filter(
+                    (t) =>
+                      !t.owner ||
+                      t.owner === id ||
+                      history ||
+                      active?.parent === t.id,
+                  )
+                  .map((t) => (
+                    <article key={t.id} id={t.id} data-annotation={t.id}>
+                      <strong>{t.prompt}</strong>
+                      {t.calls?.length > 0 && (
+                        <small> · MCP {t.calls.length}件</small>
+                      )}
+                      {t.proposals?.map((proposed: any, index: number) => {
+                        const ref = t.refs.find(
+                          (a: Anchor) => a.id === proposed.id,
+                        );
+                        if (!ref) return null;
+                        return proposed.name === "reader_reveal" ? (
+                          <button key={index} onClick={() => reveal(ref)}>
+                            提案箇所へ
+                          </button>
+                        ) : (
+                          <div key={index}>
+                            {proposed.body}
+                            <button
+                              onClick={() =>
+                                save({
+                                  id: crypto.randomUUID(),
+                                  parent: t.id,
+                                  body: proposed.body,
+                                  refs: [ref],
+                                })
+                              }
+                            >
+                              提案を保存
+                            </button>
+                          </div>
+                        );
+                      })}
+                      {t.refs.map((a: Anchor) => (
+                        <button key={a.id} onClick={() => reveal(a)}>
+                          {a.doc.name}
+                        </button>
+                      ))}
+                      <div className="answer">
+                        <Answer text={t.answer} />
+                      </div>
+                      <button
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() =>
+                          save({
+                            id: crypto.randomUUID(),
+                            parent: t.id,
+                            body: selectedAnswer(t.id) || t.answer,
+                            refs: t.refs,
+                          })
+                        }
+                      >
+                        回答を保存
+                      </button>
+                      <button
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          F((selectedAnswer(t.id) || t.answer) + "\n");
+                          R(structuredClone(t.refs));
+                          document
+                            .querySelector<HTMLTextAreaElement>(
+                              "[aria-label=指示]",
+                            )
+                            ?.focus();
+                        }}
+                      >
+                        追加質問
+                      </button>
+                    </article>
+                  ))}
+              </AnnotationRail>
               <div className="composer">
                 {sel && <button onClick={() => R([...refs, sel])}>添付</button>}
                 {(pair || free) &&

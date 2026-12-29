@@ -142,6 +142,7 @@ export function HeadlessPdf({
   rotation,
   marks,
   annotations = [],
+  lineRefs = [],
   tools,
   go,
   hit,
@@ -162,6 +163,7 @@ export function HeadlessPdf({
   jump?: React.MutableRefObject<any>;
   restoreY?: number;
   rotation: number;
+  lineRefs?: { id: string; rects?: Record<number, any[]> }[];
   annotations?: { page: number; y: number; label: string; open: () => void }[];
   marks?: Record<number, any[]>;
   crop: boolean;
@@ -505,6 +507,22 @@ export function HeadlessPdf({
                                 }}
                               />
                             ))}
+                          {lineRefs.map(({ id, rects }, index) => {
+                            const r = rects?.[pageIndex]?.[0];
+                            if (!r) return null;
+                            return (
+                              <span
+                                key={id + index}
+                                data-line-ref={id}
+                                style={{
+                                  position: "absolute",
+                                  pointerEvents: "none",
+                                  left: (r.origin?.x ?? r.x) * zoom,
+                                  top: (r.origin?.y ?? r.y) * zoom,
+                                }}
+                              />
+                            );
+                          })}
                           <NoteMarks
                             items={annotations.filter(
                               (item) => item.page === pageIndex + 1,

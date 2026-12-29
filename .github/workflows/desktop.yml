@@ -25,4 +25,5 @@ jobs:
       - run: node scripts/portable.mjs
       - run: node scripts/studio.mjs
       - run: node scripts/workspace.mjs
+      - run: node scripts/alignment.mjs
       - run: node scripts/package.mjs --test

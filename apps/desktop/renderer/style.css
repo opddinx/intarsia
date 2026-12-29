@@ -1015,3 +1015,55 @@ aside fieldset {
 .address input:focus-visible {
   outline: none;
 }
+.webSelection,
+.webSelection .actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.webSelection {
+  flex: 1;
+}
+.webSelection > button:last-child {
+  margin-left: auto;
+}
+.webSelection .actions button {
+  color: var(--accent);
+  padding-inline: 8px;
+}
+.webSelection .actions {
+  border-right: 1px solid var(--rule);
+  padding-right: 8px;
+}
+.annotationRail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-anchor: none;
+}
+.annotationRail:empty {
+  display: none;
+}
+.annotationRail article {
+  margin: 0;
+  padding: 8px 0;
+}
+.annotationRail [data-aligned] {
+  border-left: 2px solid var(--accent);
+  padding-left: 8px;
+}
+.annotationRail [data-aligned] button {
+  white-space: normal;
+  text-align: left;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.annotationRail .answer,
+.annotationRail [data-aligned] > button:first-child {
+  max-height: 32vh;
+  overflow: auto;
+}

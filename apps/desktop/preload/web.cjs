@@ -1,7 +1,10 @@
 const { ipcRenderer } = require("electron");
 addEventListener("mouseup", () => {
   const selection = getSelection();
-  if (!selection?.rangeCount || selection.isCollapsed) return;
+  if (!selection?.rangeCount || selection.isCollapsed) {
+    ipcRenderer.send("web:layout", "dismiss");
+    return;
+  }
   const range = selection.getRangeAt(0);
   const exact = range.toString();
   if (exact.length > 16000) return;
@@ -44,6 +47,30 @@ addEventListener("mouseup", () => {
     headingPath: headings.filter(Boolean),
     capturedAt: Date.now(),
   });
+});
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !e.isComposing)
+    ipcRenderer.send("web:layout", "dismiss");
+});
+let queued = false;
+function moved() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    ipcRenderer.send("web:layout", "refresh");
+  });
+}
+addEventListener("scroll", moved, true);
+addEventListener("resize", moved);
+addEventListener("DOMContentLoaded", () => {
+  if (document.body) new ResizeObserver(moved).observe(document.body);
+  if (document.body)
+    new MutationObserver(moved).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
 });
 addEventListener(
   "click",

@@ -173,7 +173,7 @@ export function WebPane({
           }}
         />
       )}
-      <div ref={frame} className="webFrame">
+      <div ref={frame} data-web-pane={pane} className="webFrame">
         {failed && <button onClick={() => reload(retry + 1)}>再試行</button>}
       </div>
     </div>

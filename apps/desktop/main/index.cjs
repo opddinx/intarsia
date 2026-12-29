@@ -565,6 +565,85 @@ app.whenReady().then(() => {
     db.prepare("INSERT OR IGNORE INTO imported_pdfs VALUES(?)").run(id);
     return { id, name };
   }
+  ipcMain.on("web:layout", (e, action) => {
+    const browser = senderView(e.sender);
+    if (
+      !browser?.getVisible() ||
+      e.sender !== browser.webContents ||
+      e.senderFrame !== e.sender.mainFrame ||
+      !["dismiss", "refresh"].includes(action)
+    )
+      return;
+    win.webContents.send(
+      "web-layout",
+      [...views].find(([, v]) => v === browser)?.[0],
+      action,
+    );
+  });
+  ipcMain.handle("web:lines", async (e, id, url, refs) => {
+    trusted(e);
+    const browser = views.get(id);
+    const wc = browser?.webContents;
+    const current = () =>
+      wc &&
+      !wc.isDestroyed() &&
+      browser?.getVisible() &&
+      views.get(id) === browser &&
+      browser.webContents === wc &&
+      wc.getURL() === url;
+    if (!current()) return [];
+    const { resolveQuote } = await import(
+      "../../../packages/reader-web/quote.mjs"
+    );
+    const body = await wc.executeJavaScriptInIsolatedWorld(1001, [
+      { code: "document.body.textContent" },
+    ]);
+    if (!current()) return [];
+    // Only numeric offsets enter the page. Do not send notes or saved excerpts.
+    const offsets = refs
+      .map((ref, index) => {
+        const pos = resolveQuote(body, ref, ref);
+        return pos.status === "resolved" ? [pos.start, index] : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => a[0] - b[0]);
+    if (!offsets.length) return [];
+    const rows = await wc.executeJavaScriptInIsolatedWorld(1001, [
+      {
+        code: `(()=>{
+      const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+      const result=[], range=new Range(), headings=Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6"));
+      if(document.body.textContent.length!==${body.length})return [];
+      let n=walker.nextNode(),base=0;
+      for(const [start,index] of ${JSON.stringify(offsets)}){
+        while(n && base+n.length<=start){base+=n.length;n=walker.nextNode()}
+        if(!n)break;
+        range.setStart(n,start-base);range.setEnd(n,start-base+1);
+        const box=range.getClientRects()[0];
+        if(box?.height){
+          const path=[];
+          for(const h of headings){
+            if(!(h.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING))continue;
+            path.length=Number(h.tagName[1])-1;
+            path.push(h.textContent.trim());
+          }
+          result[index]=[box.top,path.filter(Boolean)];
+        }
+      }
+      return result;
+    })()`,
+      },
+    ]);
+    return current()
+      ? rows.map((row, index) => {
+          const path = refs[index].headingPath;
+          return row &&
+            (!path?.length || JSON.stringify(path) === JSON.stringify(row[1]))
+            ? row[0]
+            : null;
+        })
+      : [];
+  });
   ipcMain.handle("reveal", async (e, a) => {
     trusted(e);
     if (!browser || browser.webContents.getURL() !== a.url) return false;

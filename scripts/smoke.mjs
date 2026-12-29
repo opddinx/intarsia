@@ -210,6 +210,8 @@ try {
     await page.waitForFunction(
       () => document.activeElement.getAttribute("aria-label") === "URL",
     );
+    assert.equal(await page.locator("header .documentTab").count(),1);
+    assert.equal((await page.locator("aside blockquote").innerText()).trim(), "J");
     console.log("commands PASS");
   }
   await screens(app, page, "article");

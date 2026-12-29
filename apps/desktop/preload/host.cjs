@@ -14,6 +14,12 @@ contextBridge.exposeInMainWorld("host", {
   headings: (url, index) => ipcRenderer.invoke("headings", url, index),
   capture: (url) => ipcRenderer.invoke("capture", url),
   reveal: (a) => ipcRenderer.invoke("reveal", a),
+  lines: (id, url, refs) => ipcRenderer.invoke("web:lines", id, url, refs),
+  webLayout(fn) {
+    const listener = (_, id, action) => fn(id, action);
+    ipcRenderer.on("web-layout", listener);
+    return () => ipcRenderer.removeListener("web-layout", listener);
+  },
   controls: (s, i, image) => ipcRenderer.invoke("controls", s, i, image),
   preview: (s, i, c, image) =>
     ipcRenderer.invoke("preview", s, i, c || [], image),

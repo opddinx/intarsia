@@ -79,6 +79,7 @@ try {
     [url, url + "second"],
   );
   await select(1);
+  await p.getByRole("toolbar",{name:"Web選択操作"}).waitFor();
   await click("新規メモ");
   await p.getByLabel("メモ", { exact: true }).fill("副画面の引用");
   await p.getByText("保存済み").waitFor();
