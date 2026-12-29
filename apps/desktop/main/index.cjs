@@ -14,8 +14,6 @@ app.whenReady().then(() => {
   win = new BrowserWindow({
     width: 1440,
     height: 900,
-    // Exercise the full reference layout even on smaller virtual CI displays.
-    enableLargerThanScreen: process.env.GITHUB_ACTIONS === "true",
     title: "Intarsia",
     webPreferences: {
       preload: path.join(__dirname, "../preload/host.cjs"),

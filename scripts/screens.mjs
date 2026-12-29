@@ -68,3 +68,13 @@ export async function screens(app, p, state) {
   await p.emulateMedia({ colorScheme: "light" });
   await win.evaluate((w, [a, b]) => w.setContentSize(a, b), original);
 }
+// Electron can clamp the native window to the runner's physical display.
+// Keep the renderer's CSS viewport deterministic for multi-pane tests.
+export async function referenceViewport(p, width = 1440, height = 900) {
+  if (await p.evaluate((w) => innerWidth === w, width)) return;
+  const session = await p.context().newCDPSession(p);
+  await session.send("Emulation.setDeviceMetricsOverride", {
+    width, height, deviceScaleFactor: 1, mobile: false,
+  });
+  await p.waitForFunction((w) => innerWidth === w, width);
+}

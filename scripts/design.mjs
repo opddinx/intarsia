@@ -2,7 +2,7 @@ import { _electron as electron } from "@playwright/test";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
-import { screens } from "./screens.mjs";
+import { screens, referenceViewport } from "./screens.mjs";
 const dir = await mkdtemp(resolve(".local/design-"));
 const app = await electron.launch({ args: [".", "--user-data-dir=" + dir] });
 const p = await app.firstWindow();
@@ -16,6 +16,8 @@ const resize = async (w, h) => {
     [w, h],
   );
   await p.waitForTimeout(320);
+  await referenceViewport(p, w, h);
+  await p.waitForTimeout(180);
 };
 async function dimensions(expected) {
   const sizes = await p.evaluate(() =>

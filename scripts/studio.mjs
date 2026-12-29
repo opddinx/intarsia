@@ -1,3 +1,4 @@
+import { referenceViewport } from "./screens.mjs";
 import { _electron as electron } from "@playwright/test";
 import { mkdtemp } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -6,6 +7,7 @@ const dir = await mkdtemp(resolve(".local/studio-"));
 const app = await electron.launch({ args: [".", "--user-data-dir=" + dir] });
 try {
   const p = await app.firstWindow();
+  await referenceViewport(p);
   p.setDefaultTimeout(6000);
   const click = (name) =>
     p.getByRole("button", { name, exact: true }).first().click();

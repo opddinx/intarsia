@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { screens } from "./screens.mjs";
+import { screens, referenceViewport } from "./screens.mjs";
 import { resolve } from "node:path";
 import { _electron as electron } from "@playwright/test";
 import { createServer } from "node:http";
@@ -1286,6 +1286,7 @@ try {
   await restored.locator("aside").waitFor({ state: "hidden" });
   console.log("keyboard PASS");
   if (process.argv.includes("--outline")) {
+    if (process.env.GITHUB_ACTIONS) await referenceViewport(restored);
     let library = restored.locator(".library");
     if (!(await library.count()))
       await restored.getByText("資料", { exact: true }).click();
@@ -1374,6 +1375,7 @@ try {
     await app.close();
     app = await launch(backup);
     restored = await app.firstWindow({ timeout: 15000 });
+    if (process.env.GITHUB_ACTIONS) await referenceViewport(restored);
     library = restored.locator(".library");
     chapter = library.locator('[aria-label="章節 1"]');
     await restored.getByText("資料", { exact: true }).click();

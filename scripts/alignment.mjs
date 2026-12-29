@@ -8,10 +8,11 @@ import { screens } from "./screens.mjs";
 const profile = await mkdtemp(resolve(".local/lines-"));
 const server = createServer((q, r) => {
   r.setHeader("content-type", "text/html; charset=utf-8");
+  r.write("<!doctype html>");
   r.end(`<title>光と距離</title><style>body{font:18px/2 system-ui;margin:40px auto;width:min(620px,90%);min-height:2000px}h1{font-size:28px}main{padding-top:38px}section{margin:24px 0}p{margin-top:28px;background:#8881}</style>
  <main><h1>光と距離</h1><section>小さな光源から出た光は、空間をどのように広がっていくのでしょうか。</section>
 <section>光源を中心とした球を考えます。半径を r とすると、球の表面積は 4πr² です。光源がどの方向にも同じ強さで光を放つとき、光はこの球面に均等に届きます。</section>
-<h2>逆二乗の法則</h2><p>光源からの距離が二倍になると、単位面積あたりの光の量は四分の一になります。</p><section>例えば、光源から1メートルの位置に置いたセンサーを2メートルの位置に移して、値を比較してみましょう。センサーの向きは光源に正対させたままにします。</section></main>`);
+<h2>逆二乗の法則</h2><p>光源からの距離が二倍になると、単位面積あたりの光の量は四分の一になります。</p><section>例えば、光源から1メートルの位置に置いたセンサーを2メートルの位置に移して、値を比較してみましょう。センサーの向きは光源に正対させたままにします。</section><h3 style="margin-top:550px">測定例</h3><h2 id="next">反射</h2><h3>反射率</h3></main>`);
 }).listen(0, "127.0.0.1");
 await new Promise((r) => server.once("listening", r));
 const url = "http://127.0.0.1:" + server.address().port + "/";
@@ -60,6 +61,18 @@ try {
   await p.getByLabel("URL", { exact: true }).fill(url);
   await click("開く");
   await p.locator("header").getByText("光と距離").waitFor();
+  await click("資料");
+  await p.getByRole("tab", { name: "目次" }).click();
+  const branch = (n, expanded) =>
+    p.locator('[aria-label="章節の開閉 ' + n + '"][aria-expanded="' + expanded + '"]').waitFor();
+  await branch(4, false);
+  await web("document.querySelector('#next').scrollIntoView()");
+  await branch(4, true);
+  await branch(2, false);
+  await web("scrollTo(0,0)");
+  await branch(4, false);
+  await click("資料");
+  await p.waitForTimeout(350);
   const select = () =>
     web(
       "getSelection().selectAllChildren(document.querySelector('p'));dispatchEvent(new MouseEvent('mouseup'));true",
