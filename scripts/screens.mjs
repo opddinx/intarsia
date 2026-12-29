@@ -97,7 +97,7 @@ export async function referenceViewport(p, width = 1440, height = 900) {
   if (await p.evaluate(([w,h]) => innerWidth === w && innerHeight === h, [width,height])) return;
   const session = await p.context().newCDPSession(p);
   await session.send("Emulation.setDeviceMetricsOverride", {
-    width, height, deviceScaleFactor: 1, mobile: false,
+    width, height, deviceScaleFactor: await p.evaluate(() => devicePixelRatio), mobile: false,
   });
   await p.waitForFunction(([w,h]) => innerWidth === w && innerHeight === h, [width,height]);
 }
