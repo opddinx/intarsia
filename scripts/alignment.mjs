@@ -153,6 +153,10 @@ try {
   await long.click();
   await click("削除");
   await p.locator("[aria-label=メモ]").waitFor({ state: "hidden" });
+  // Opening the long note scrolls its source into view. Start both position
+  // measurements from the same article offset on short and tall displays.
+  await web("scrollTo({top:0,behavior:'instant'})");
+  await p.waitForTimeout(250);
   await check(await row(), 2);
   await web("scrollTo(0,90)");
   await p.waitForTimeout(250);
