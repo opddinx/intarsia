@@ -1,6 +1,9 @@
 import { AnnotationRail } from "./AnnotationRail";
 import { SelectionTools } from "./SelectionTools";
 import {
+  Pin,
+  Rows2,
+  Maximize2,
   PanelLeft,
   PanelRight,
   Plus,
@@ -118,6 +121,63 @@ type Edge = {
   label: string;
   confirmed: boolean;
 };
+function sourceTitle(a: Anchor) {
+  const heading = a.headingPath?.at(-1);
+  if (a.doc.url)
+    return new URL(a.doc.url).hostname + (heading ? " · " + heading : "");
+  const chapter = a.doc.outline?.filter((o) => o.page <= (a.page || 1)).at(-1);
+  return (
+    (chapter ? "§" + chapter.title + " · " : "") +
+    (a.page ? "p." + a.page : a.doc.name)
+  );
+}
+function RelationMap({
+  edges,
+  selected,
+  show,
+  reveal,
+}: {
+  edges: Edge[];
+  selected?: Anchor;
+  show: (e: Edge) => void;
+  reveal: (a: Anchor) => void;
+}) {
+  const near = edges.filter(
+    (e) => e.a.id === selected?.id || e.b.id === selected?.id,
+  );
+  const shown = near.length ? near : edges;
+  if (!shown.length) return null;
+  return (
+    <div className="relationMap" aria-label="関連する箇所">
+      {shown.map((edge, k) => (
+        <div className="relationPath" key={k}>
+          <button title={edge.a.doc.name} onClick={() => reveal(edge.a)}>
+            {sourceTitle(edge.a)} · {edge.a.exact || "画像"}
+          </button>
+          <button
+            className="relationArrow"
+            aria-label={"関係の根拠 " + (k + 1)}
+            onClick={() => show(edge)}
+          >
+            <svg width="28" height="28" aria-hidden="true">
+              <path
+                d="M14 0V24"
+                stroke="currentColor"
+                strokeDasharray={edge.confirmed ? "none" : "3 3"}
+              />
+              <path d="M9 19L14 25L19 19" fill="none" stroke="currentColor" />
+            </svg>
+            {edge.label}
+            {!edge.confirmed && "（推定）"}
+          </button>
+          <button title={edge.b.doc.name} onClick={() => reveal(edge.b)}>
+            {sourceTitle(edge.b)} · {edge.b.exact || "画像"}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
 const links: Edge[] = (await api.read("edges")) || [];
 const prior = (await api.read("turns")) || [];
 const actions = {
@@ -132,6 +192,7 @@ const actions = {
 type CustomAction = { name: string; highlight: boolean; version: number };
 type Preferences = {
   custom?: CustomAction[];
+  primary?: string[];
   language: string;
   prompts: Record<string, string>;
   hidden: string[];
@@ -231,9 +292,17 @@ function App() {
   }
   async function reveal(a: Anchor) {
     setQuick("");
-    if (doc?.id !== a.doc.id || doc?.url !== a.doc.url || !a.doc.url)
+    if (doc)
+      rememberPoint({
+        doc,
+        offset: doc.url
+          ? await api.readScroll(doc.url).catch(()=>0)
+          : area.current?.querySelector("[data-viewport]")?.scrollTop || 0,
+      });
+    if (doc?.id !== a.doc.id || doc?.url !== a.doc.url)
       await open({
         ...a.doc,
+        ...(!a.doc.url && docs.find((d) => d.id === a.doc.id)),
         outline: docs.find((d) => d.id === a.doc.id)?.outline ?? a.doc.outline,
       });
     A(a);
@@ -250,7 +319,10 @@ function App() {
       const el = area.current?.querySelector('[data-page="' + a.page + '"]');
       if (!el && a.page) jump.current?.(a.page);
       if (++tries > 40 || el) clearInterval(interval);
-      if (el) el.scrollIntoView({ block: "center" });
+      if (el)
+        (el.querySelector("[data-anchor]") || el).scrollIntoView({
+          block: "center",
+        });
     }, 100);
   }
   const [kept, keep] = useState<string[]>([]);
@@ -268,9 +340,17 @@ function App() {
     [busy, Q] = useState(false),
     [prompt, F] = useState(""),
     [refs, R] = useState<Anchor[]>([]);
-  useEffect(() => setAllowContext(false), [refs, id]);
-  async function send() {
+  useEffect(() => {
+    setAllowContext(false);
+    clarify(false);
+  }, [refs, id]);
+  async function send(all = false) {
     if (busy || !prompt.trim()) return;
+    if (refs.length > 1 && /これ|それ|この箇所/.test(prompt) && !all) {
+      clarify(true);
+      return;
+    }
+    clarify(false);
     const snapshot = structuredClone(refs);
     Q(true);
     E("");
@@ -441,6 +521,12 @@ function App() {
   const [edges, Z] = useState(links),
     [query, J] = useState(""),
     [label, K] = useState("引用");
+  const [rail, setRail] = useState("一覧");
+  const [wide, widen] = useState(false);
+  const [embedded, embed] = useState(false);
+  const [figurePane] = useState(() => "figure:" + crypto.randomUUID());
+  const [ambiguous, clarify] = useState(false);
+  const [returnPoint, rememberPoint] = useState<{ doc: Doc; offset: number }>();
   const [graphMode, graph] = useState("全件");
   const [table, showTable] = useState(false);
   const tableDialog = useRef<HTMLDialogElement>(null);
@@ -709,6 +795,29 @@ function App() {
     );
     if (next) B(next.id);
   }, [position.page, id]);
+  const chapters = doc?.outline || [];
+  const chapterIndex = chapters.reduce(
+    (last, h, i) =>
+      h.page <= position.page &&
+      (last < 0 || chapters[last].page < h.page) &&
+      (!doc?.url || i === 0)
+        ? i
+        : last,
+    -1,
+  );
+  useEffect(() => {
+    const close = chapters.flatMap((o, i) => {
+      const level = o.level || 0;
+      if ((chapters[i + 1]?.level || 0) <= level) return [];
+      const current =
+        i <= chapterIndex &&
+        chapters
+          .slice(i + 1, chapterIndex + 1)
+          .every((c) => (c.level || 0) > level);
+      return current ? [] : [id + ":" + i];
+    });
+    fold(close);
+  }, [id, chapterIndex, chapters.length]);
   const [quick, setQuick] = useState("");
   const [extra, showExtra] = useState("");
   const auxiliary =
@@ -737,6 +846,8 @@ function App() {
   async function open(d?: Doc) {
     setRemote("");
     E("");
+    embed(false);
+    widen(false);
     setCrop(false);
     setQuick("");
     if (currentInit.current && !pair?.pinned) setPair(null);
@@ -966,7 +1077,7 @@ function App() {
     );
   };
   const [spec, describe] = useState("");
-  const registered = (settings: Preferences) => ({
+  const registered = (settings: Preferences): Record<string, string> => ({
     ...actions,
     ...Object.fromEntries(
       (settings.custom || []).map((x) => [x.name, settings.prompts[x.name]]),
@@ -1037,14 +1148,29 @@ function App() {
     quick &&
     sel.id === quick
   );
-  const primary = sel?.image ? ["図解", "質問"] : ["訳す", "短く", "補足"];
+  const primary = sel?.image
+    ? ["図解", "質問"]
+    : options.primary || ["訳す", "短く", "補足"];
+  const toggleKeep = () => {
+    if (!refs.some((r) => r.id === sel.id)) R([...refs, sel]);
+    keep(
+      kept.includes(sel.id)
+        ? kept.filter((k) => k !== sel.id)
+        : [...kept, sel.id],
+    );
+  };
   const readingActions = (more = false) => (
     <div className="actions">
       {Object.entries(registered(options))
+        .sort(
+          ([a], [b]) =>
+            (primary.includes(a) ? primary.indexOf(a) : 100) -
+            (primary.includes(b) ? primary.indexOf(b) : 100),
+        )
         .filter(
           ([name]) =>
             !options.hidden.includes(name) &&
-            (!webTools || primary.includes(name) !== more),
+            (!(webTools || more) || primary.includes(name) !== more),
         )
         .map(([name, value]) => (
           <button
@@ -1286,7 +1412,12 @@ function App() {
           title="資料"
           className="icon"
           aria-expanded={side}
-          onClick={() => L(!side)}
+          onClick={() => {
+            if (panel && innerWidth < 1184) {
+              P(false);
+              L(true);
+            } else L(!side);
+          }}
         >
           <PanelLeft />
           資料
@@ -1323,6 +1454,16 @@ function App() {
           <Plus />＋
         </button>
         <span className="tab" />
+        {doc && (
+          <div className="compactSwitch" role="tablist" aria-label="表示切替">
+            <button role="tab" aria-selected={!panel} onClick={() => P(false)}>
+              本文
+            </button>
+            <button role="tab" aria-selected={panel} onClick={() => P(true)}>
+              補助
+            </button>
+          </div>
+        )}
         {(doc || free) && (
           <button
             className="icon"
@@ -1499,7 +1640,7 @@ function App() {
             <input
               placeholder="検索"
               onKeyDown={(e) => {
-                if (e.key === "Enter")
+                if (!e.nativeEvent.isComposing && e.key === "Enter")
                   api.navigate("find:" + e.currentTarget.value);
               }}
             />
@@ -1648,426 +1789,466 @@ function App() {
       <main>
         {side && (
           <section className="library">
-            <h2>ライブラリ</h2>
-            <input
-              placeholder="資料・メモ検索"
-              value={query}
-              onChange={(e) => J(e.target.value)}
-            />
-            <Catalog query={query} open={open} />
-            {notes
-              .filter((n) => !n.deleted && n.body.includes(query))
-              .map((n) => (
+            <div className="railSwitch" role="tablist" aria-label="資料の表示">
+              {["一覧", "目次", "関係図"].map((name) => (
                 <button
-                  key={n.id}
+                  role="tab"
+                  key={name}
+                  aria-selected={rail === name}
                   onClick={() => {
-                    B(n.id);
-                    P(true);
-                    if (n.refs[0]) reveal(n.refs[0]).then(() => B(n.id));
+                    setRail(name);
+                    document.querySelector(".library")?.scrollTo(0, 0);
                   }}
                 >
-                  {n.body || n.refs[0]?.exact || "無題"}
+                  {name}
                 </button>
               ))}
-            {docs
-              .filter((d) => [d.name, d.collection].join(" ").includes(query))
-              .map((d) => (
-                <div className="libraryDoc" key={d.id}>
+            </div>
+            <div className="inventory" hidden={rail !== "一覧"}>
+              <input
+                placeholder="資料・メモ検索"
+                value={query}
+                onChange={(e) => J(e.target.value)}
+              />
+              <Catalog query={query} open={open} />
+              {notes
+                .filter((n) => !n.deleted && n.body.includes(query))
+                .map((n) => (
                   <button
-                    title={d.name}
-                    aria-current={d.id === id}
-                    onClick={() => open(d)}
-                  >
-                    {d.url ? <Globe /> : <FileText />}
-                    {d.name}
-                  </button>
-                  <button
+                    key={n.id}
                     onClick={() => {
-                      if (id === d.id) open();
-                      if (d.url) api.closeWeb(d.id);
-                      D((ds) => ds.filter((x) => x.id !== d.id));
+                      B(n.id);
+                      P(true);
+                      if (n.refs[0]) reveal(n.refs[0]).then(() => B(n.id));
                     }}
                   >
-                    ×
+                    {n.body || n.refs[0]?.exact || "無題"}
                   </button>
-                </div>
-              ))}
-            <div>
-              <button
-                onClick={async () => {
-                  try {
-                    setBackup((await api.backup()) ? "書き出しました" : "");
-                  } catch {
-                    setBackup("保存失敗");
-                  }
-                }}
-              >
-                バックアップと書き出し
-              </button>
-              {backup}
-              <button
-                disabled={busy}
-                onClick={() =>
-                  api.purge().catch(() => E("削除を完了できませんでした"))
-                }
-              >
-                ライブラリを削除…
-              </button>
-            </div>
-            {doc && (
-              <input
-                aria-label="コレクション"
-                placeholder="コレクション"
-                value={doc.collection || ""}
-                onChange={(e) => update({ ...doc, collection: e.target.value })}
-              />
-            )}
-            {doc && (
-              <>
-                <h3>章節</h3>
-                {doc.outline?.map((o, i) => (
-                  <div
-                    key={i}
-                    className="branch"
-                    hidden={folded.some((k) => {
-                      const parent = Number(k.slice(id.length + 1));
-                      return (
-                        k.startsWith(id + ":") &&
-                        parent < i &&
-                        doc
-                          .outline!.slice(parent + 1, i + 1)
-                          .every(
-                            (x) =>
-                              (x.level || 0) >
-                              (doc.outline![parent]?.level || 0),
-                          )
-                      );
-                    })}
-                    style={{ paddingLeft: 8 * (o.level || 0) }}
-                  >
-                    {(doc.outline![i + 1]?.level || 0) > (o.level || 0) && (
-                      <button
-                        aria-label={"章節の開閉 " + (i + 1)}
-                        aria-expanded={!folded.includes(id + ":" + i)}
-                        onClick={() => {
-                          const k = id + ":" + i;
-                          fold(
-                            folded.includes(k)
-                              ? folded.filter((x) => x !== k)
-                              : [...folded, k],
-                          );
-                        }}
-                      >
-                        {folded.includes(id + ":" + i) ? "▸" : "▾"}
-                      </button>
-                    )}
+                ))}
+              {docs
+                .filter((d) => [d.name, d.collection].join(" ").includes(query))
+                .map((d) => (
+                  <div className="libraryDoc" key={d.id}>
                     <button
-                      onClick={() =>
-                        doc.url ? api.headings(doc.url, o.page - 1) : go(o.page)
-                      }
+                      title={d.name}
+                      aria-current={d.id === id}
+                      onClick={() => open(d)}
                     >
-                      {o.guess ? "候補 " : ""}
-                      {o.page}
+                      {d.url ? <Globe /> : <FileText />}
+                      {d.name}
                     </button>
-                    <input
-                      title={o.title}
-                      aria-label={"章節 " + (i + 1)}
-                      value={o.title}
-                      onChange={(e) =>
-                        outline(
-                          doc.outline!.map((item, k) =>
-                            i === k
-                              ? { ...item, title: e.target.value, guess: false }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
                     <button
-                      aria-label={"章節削除 " + (i + 1)}
-                      onClick={() =>
-                        outline(doc.outline!.filter((_, k) => i !== k))
-                      }
+                      onClick={() => {
+                        if (id === d.id) open();
+                        if (d.url) api.closeWeb(d.id);
+                        D((ds) => ds.filter((x) => x.id !== d.id));
+                      }}
                     >
                       ×
                     </button>
                   </div>
                 ))}
-                <button
-                  onClick={() =>
-                    outline([
-                      ...(doc.outline || []),
-                      {
-                        page: sel?.page || 1,
-                        title: sel?.exact?.slice(0, 60) || "新しい章",
-                      },
-                    ])
-                  }
-                >
-                  章を追加
-                </button>
-              </>
-            )}
-            {doc && !doc.url && (
-              <>
+              <div>
                 <button
                   onClick={async () => {
                     try {
-                      const items = await tools.current.scan();
-                      indexDoc((prev) => ({
-                        ...prev,
-                        [doc.id]: items.map((item: any) => ({
-                          ...item,
-                          doc,
-                          id: crypto.randomUUID(),
-                        })),
-                      }));
+                      setBackup((await api.backup()) ? "書き出しました" : "");
                     } catch {
-                      E("資料の読み込み後に再試行してください");
+                      setBackup("保存失敗");
                     }
                   }}
                 >
-                  参照候補を抽出
+                  バックアップと書き出し
                 </button>
-                {indexByDoc[id] && (
-                  <div className="references">
-                    {indexByDoc[id].length === 0 && <small>候補なし</small>}
-                    {indexByDoc[id].map((a) => {
-                      const number = a.exact.match(
-                        /(?:eq\.?|式)\s*\(?(\d+)/i,
-                      )?.[1];
-                      const targets = docs
-                        .filter(
-                          (d) =>
-                            d.id !== id &&
-                            a.exact
-                              .toLowerCase()
-                              .includes(d.name.toLowerCase()),
-                        )
-                        .flatMap((d) => indexByDoc[d.id] || [])
-                        .filter(
-                          (t) =>
-                            !number || t.exact.includes("(" + number + ")"),
-                        );
-                      return (
-                        <div key={a.id}>
-                          <button title={a.exact} onClick={() => reveal(a)}>
-                            p.{a.page} {a.exact}
-                          </button>
-                          {targets.map((t) => (
-                            <button
-                              key={t.id}
-                              onClick={() =>
-                                link([
-                                  ...edges,
-                                  {
-                                    a,
-                                    b: t,
-                                    label: number ? "式" : "引用",
-                                    confirmed: false,
-                                  },
-                                ])
-                              }
-                              aria-label={
-                                "候補を結ぶ · " + t.doc.name + " p." + t.page
-                              }
-                              title={t.exact}
-                            >
-                              p.{t.page} に結ぶ · {t.doc.name}
-                            </button>
-                          ))}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            )}
-            <h3>関係図</h3>
-            <select
-              aria-label="関係図の範囲"
-              value={graphMode}
-              onChange={(e) => graph(e.target.value)}
-            >
-              {["全件", "文献内", "文献間"].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-            <button
-              disabled={!edges.some(visibleEdge)}
-              onClick={() => showTable(true)}
-            >
-              比較表
-            </button>
-            {from && (
-              <div>
-                {from.doc.name}{" "}
-                <button onClick={() => setFrom(undefined)}>始点解除</button>
-              </div>
-            )}
-            {sel && !from && (
-              <button onClick={() => setFrom(sel)}>選択を始点に</button>
-            )}
-            {(from || (active && active.refs.length > 1)) && (
-              <>
-                <select
-                  aria-label="関係の種類"
-                  value={label}
-                  onChange={(e) => K(e.target.value)}
+                {backup}
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    api.purge().catch(() => E("削除を完了できませんでした"))
+                  }
                 >
-                  {relations.map((x) => (
-                    <option key={x}>{x}</option>
+                  ライブラリを削除…
+                </button>
+              </div>
+              {doc && (
+                <input
+                  aria-label="コレクション"
+                  placeholder="コレクション"
+                  value={doc.collection || ""}
+                  onChange={(e) =>
+                    update({ ...doc, collection: e.target.value })
+                  }
+                />
+              )}
+            </div>
+            <div hidden={rail !== "目次"}>
+              {doc && (
+                <>
+                  {chapters.length > 0 && <h3>章節</h3>}
+                  {doc.outline?.map((o, i) => (
+                    <div
+                      key={i}
+                      className="branch"
+                      hidden={folded.some((k) => {
+                        const parent = Number(k.slice(id.length + 1));
+                        return (
+                          k.startsWith(id + ":") &&
+                          parent < i &&
+                          doc
+                            .outline!.slice(parent + 1, i + 1)
+                            .every(
+                              (x) =>
+                                (x.level || 0) >
+                                (doc.outline![parent]?.level || 0),
+                            )
+                        );
+                      })}
+                      style={{ paddingLeft: 8 * (o.level || 0) }}
+                    >
+                      {(doc.outline![i + 1]?.level || 0) > (o.level || 0) && (
+                        <button
+                          aria-label={"章節の開閉 " + (i + 1)}
+                          aria-expanded={!folded.includes(id + ":" + i)}
+                          onClick={() => {
+                            const k = id + ":" + i;
+                            fold(
+                              folded.includes(k)
+                                ? folded.filter((x) => x !== k)
+                                : [...folded, k],
+                            );
+                          }}
+                        >
+                          {folded.includes(id + ":" + i) ? "▸" : "▾"}
+                        </button>
+                      )}
+                      <button
+                        onClick={() =>
+                          doc.url
+                            ? api.headings(doc.url, o.page - 1)
+                            : go(o.page)
+                        }
+                      >
+                        {o.guess ? "候補 " : ""}
+                        {o.page}
+                      </button>
+                      <input
+                        title={o.title}
+                        aria-label={"章節 " + (i + 1)}
+                        value={o.title}
+                        onChange={(e) =>
+                          outline(
+                            doc.outline!.map((item, k) =>
+                              i === k
+                                ? {
+                                    ...item,
+                                    title: e.target.value,
+                                    guess: false,
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                      <button
+                        aria-label={"章節削除 " + (i + 1)}
+                        onClick={() =>
+                          outline(doc.outline!.filter((_, k) => i !== k))
+                        }
+                      >
+                        ×
+                      </button>
+                    </div>
                   ))}
-                </select>
-                {from ? (
                   <button
-                    disabled={!sel || sel.id === from.id}
+                    onClick={() =>
+                      outline([
+                        ...(doc.outline || []),
+                        {
+                          page: sel?.page || 1,
+                          title: sel?.exact?.slice(0, 60) || "新しい章",
+                        },
+                      ])
+                    }
+                  >
+                    章を追加
+                  </button>
+                </>
+              )}
+              {doc && !doc.url && (
+                <>
+                  <button
                     onClick={async () => {
-                      await link([
-                        ...edges,
-                        { a: from, b: sel, label, confirmed: false },
-                      ]);
-                      setFrom(undefined);
+                      try {
+                        const items = await tools.current.scan();
+                        indexDoc((prev) => ({
+                          ...prev,
+                          [doc.id]: items.map((item: any) => ({
+                            ...item,
+                            doc,
+                            id: crypto.randomUUID(),
+                          })),
+                        }));
+                      } catch {
+                        E("資料の読み込み後に再試行してください");
+                      }
                     }}
                   >
-                    選択へ結ぶ
+                    参照候補を抽出
                   </button>
-                ) : (
-                  active && (
-                    <button
-                      onClick={() =>
-                        link([
-                          ...edges,
-                          {
-                            a: active.refs[0],
-                            b: active.refs[1],
-                            label,
-                            confirmed: false,
-                          },
-                        ])
-                      }
-                    >
-                      最初の2件を結ぶ
-                    </button>
-                  )
-                )}
-              </>
-            )}
-            {edges.map(({ a, b, label, confirmed, proposal }, i) => (
-              <div
-                key={i}
-                hidden={!visibleEdge(edges[i])}
-                data-related={a.id === sel?.id || b.id === sel?.id}
-                style={{
-                  borderLeft: confirmed
-                    ? "2px solid #17665e"
-                    : "2px dashed #999",
-                  paddingLeft: 6,
-                }}
-              >
-                <button onClick={() => reveal(a)}>{a.doc.name}</button>
-                <div>
-                  ↓ {label}
-                  {sel &&
-                    [a, b].some(
-                      (r) =>
-                        r.doc.id === sel.doc.id &&
-                        (r.id === sel.id ||
-                          (r.page === sel.page &&
-                            r.exact === sel.exact &&
-                            JSON.stringify(r.rects) ===
-                              JSON.stringify(sel.rects))),
-                    ) && <small> · 選択中</small>}
-                </div>
-                <select
-                  aria-label="関係を変更"
-                  value={label}
-                  onChange={(e) =>
-                    link(
-                      edges.map((x, j) =>
-                        i === j
-                          ? { ...x, label: e.target.value, confirmed: false }
-                          : x,
-                      ),
-                    )
-                  }
-                >
-                  {relations.map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-                <button onClick={() => reveal(b)}>{b.doc.name}</button>
-                <button
-                  onClick={() =>
-                    link(
-                      edges.map((x, j) =>
-                        i === j ? { ...x, confirmed: !confirmed } : x,
-                      ),
-                    )
-                  }
-                >
-                  {confirmed ? "確認済み" : "未確認"}
-                </button>
-                <button
-                  onClick={() =>
-                    setReview(review === edges[i] ? undefined : edges[i])
-                  }
-                >
-                  根拠を見る
-                </button>
-                {review === edges[i] && (
-                  <div className="sources">
-                    {[a, b].map((r) => (
-                      <div key={r.id} className="excerpt">
-                        {r.exact}
-                        {r.image && <img width="140" src={r.image} />}
-                      </div>
-                    ))}
-                    <button disabled={busy} onClick={() => suggest(edges[i])}>
-                      2件をCodexに送信して提案
-                    </button>
-                  </div>
-                )}
-                {proposal && (
-                  <div className="suggestion">
-                    <small>提案 · {proposal.label}</small>
-                    <p>{proposal.reason}</p>
-                    <button
-                      onClick={() =>
-                        link(
-                          edges.map((x, j) =>
-                            i === j
-                              ? {
-                                  ...x,
-                                  label: proposal.label,
-                                  confirmed: false,
-                                  proposal: undefined,
+                  {indexByDoc[id] && (
+                    <div className="references">
+                      {indexByDoc[id].length === 0 && <small>候補なし</small>}
+                      {indexByDoc[id].map((a) => {
+                        const number = a.exact.match(
+                          /(?:eq\.?|式)\s*\(?(\d+)/i,
+                        )?.[1];
+                        const targets = docs
+                          .filter(
+                            (d) =>
+                              d.id !== id &&
+                              a.exact
+                                .toLowerCase()
+                                .includes(d.name.toLowerCase()),
+                          )
+                          .flatMap((d) => indexByDoc[d.id] || [])
+                          .filter(
+                            (t) =>
+                              !number || t.exact.includes("(" + number + ")"),
+                          );
+                        return (
+                          <div key={a.id}>
+                            <button title={a.exact} onClick={() => reveal(a)}>
+                              p.{a.page} {a.exact}
+                            </button>
+                            {targets.map((t) => (
+                              <button
+                                key={t.id}
+                                onClick={() =>
+                                  link([
+                                    ...edges,
+                                    {
+                                      a,
+                                      b: t,
+                                      label: number ? "式" : "引用",
+                                      confirmed: false,
+                                    },
+                                  ])
                                 }
-                              : x,
-                          ),
-                        )
-                      }
-                    >
-                      提案を採用
-                    </button>
+                                aria-label={
+                                  "候補を結ぶ · " + t.doc.name + " p." + t.page
+                                }
+                                title={t.exact}
+                              >
+                                p.{t.page} に結ぶ · {t.doc.name}
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+            <div hidden={rail !== "関係図"}>
+              <RelationMap
+                edges={edges.filter(visibleEdge)}
+                selected={sel}
+                show={(edge) => {
+                  setReview(edge);
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector(".sources")
+                      ?.scrollIntoView({ block: "nearest" }),
+                  );
+                }}
+                reveal={reveal}
+              />
+              <select
+                aria-label="関係図の範囲"
+                value={graphMode}
+                onChange={(e) => graph(e.target.value)}
+              >
+                {["全件", "文献内", "文献間"].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+              <button
+                disabled={!edges.some(visibleEdge)}
+                onClick={() => showTable(true)}
+              >
+                比較表
+              </button>
+              {from && (
+                <div>
+                  {from.doc.name}{" "}
+                  <button onClick={() => setFrom(undefined)}>始点解除</button>
+                </div>
+              )}
+              {sel && !from && (
+                <button onClick={() => setFrom(sel)}>選択を始点に</button>
+              )}
+              {(from || (active && active.refs.length > 1)) && (
+                <>
+                  <select
+                    aria-label="関係の種類"
+                    value={label}
+                    onChange={(e) => K(e.target.value)}
+                  >
+                    {relations.map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                  {from ? (
                     <button
-                      onClick={() =>
-                        link(
-                          edges.map((x, j) =>
-                            i === j ? { ...x, proposal: undefined } : x,
-                          ),
-                        )
-                      }
+                      disabled={!sel || sel.id === from.id}
+                      onClick={async () => {
+                        await link([
+                          ...edges,
+                          { a: from, b: sel, label, confirmed: false },
+                        ]);
+                        setFrom(undefined);
+                      }}
                     >
-                      提案を破棄
+                      選択へ結ぶ
                     </button>
+                  ) : (
+                    active && (
+                      <button
+                        onClick={() =>
+                          link([
+                            ...edges,
+                            {
+                              a: active.refs[0],
+                              b: active.refs[1],
+                              label,
+                              confirmed: false,
+                            },
+                          ])
+                        }
+                      >
+                        最初の2件を結ぶ
+                      </button>
+                    )
+                  )}
+                </>
+              )}
+              {edges.map(({ a, b, label, confirmed, proposal }, i) => (
+                <div
+                  key={i}
+                  hidden={!visibleEdge(edges[i])}
+                  data-related={a.id === sel?.id || b.id === sel?.id}
+                  style={{
+                    borderLeft: confirmed
+                      ? "2px solid #17665e"
+                      : "2px dashed #999",
+                    paddingLeft: 6,
+                  }}
+                >
+                  <button onClick={() => reveal(a)}>{a.doc.name}</button>
+                  <div>
+                    ↓ {label}
+                    {sel &&
+                      [a, b].some(
+                        (r) =>
+                          r.doc.id === sel.doc.id &&
+                          (r.id === sel.id ||
+                            (r.page === sel.page &&
+                              r.exact === sel.exact &&
+                              JSON.stringify(r.rects) ===
+                                JSON.stringify(sel.rects))),
+                      ) && <small> · 選択中</small>}
                   </div>
-                )}
-                <button onClick={() => link(edges.filter((_, j) => i !== j))}>
-                  解除
-                </button>
-              </div>
-            ))}
+                  <select
+                    aria-label="関係を変更"
+                    value={label}
+                    onChange={(e) =>
+                      link(
+                        edges.map((x, j) =>
+                          i === j
+                            ? { ...x, label: e.target.value, confirmed: false }
+                            : x,
+                        ),
+                      )
+                    }
+                  >
+                    {relations.map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                  <button onClick={() => reveal(b)}>{b.doc.name}</button>
+                  <button
+                    onClick={() =>
+                      link(
+                        edges.map((x, j) =>
+                          i === j ? { ...x, confirmed: !confirmed } : x,
+                        ),
+                      )
+                    }
+                  >
+                    {confirmed ? "確認済み" : "未確認"}
+                  </button>
+                  <button
+                    onClick={() =>
+                      setReview(review === edges[i] ? undefined : edges[i])
+                    }
+                  >
+                    根拠を見る
+                  </button>
+                  {review === edges[i] && (
+                    <div className="sources">
+                      {[a, b].map((r) => (
+                        <div key={r.id} className="excerpt">
+                          {r.exact}
+                          {r.image && <img width="140" src={r.image} />}
+                        </div>
+                      ))}
+                      <button disabled={busy} onClick={() => suggest(edges[i])}>
+                        2件をCodexに送信して提案
+                      </button>
+                    </div>
+                  )}
+                  {proposal && (
+                    <div className="suggestion">
+                      <small>提案 · {proposal.label}</small>
+                      <p>{proposal.reason}</p>
+                      <button
+                        onClick={() =>
+                          link(
+                            edges.map((x, j) =>
+                              i === j
+                                ? {
+                                    ...x,
+                                    label: proposal.label,
+                                    confirmed: false,
+                                    proposal: undefined,
+                                  }
+                                : x,
+                            ),
+                          )
+                        }
+                      >
+                        提案を採用
+                      </button>
+                      <button
+                        onClick={() =>
+                          link(
+                            edges.map((x, j) =>
+                              i === j ? { ...x, proposal: undefined } : x,
+                            ),
+                          )
+                        }
+                      >
+                        提案を破棄
+                      </button>
+                    </div>
+                  )}
+                  <button onClick={() => link(edges.filter((_, j) => i !== j))}>
+                    解除
+                  </button>
+                </div>
+              ))}
+            </div>
           </section>
         )}
         <Workspace
@@ -2182,9 +2363,22 @@ function App() {
                 quick === sel?.id && (
                   <SelectionTools
                     key={quick}
-                    image={!!sel.image}
+                    primary={primary}
+                    expanded={quick === extra}
+                    more={
+                      <>
+                        {readingActions(true)}
+                        <button onClick={toggleKeep}>
+                          {kept.includes(sel.id) ? "固定解除" : "選択を固定"}
+                        </button>
+                      </>
+                    }
                     hidden={options.hidden}
                     run={(key) => {
+                      if (key === "その他") {
+                        showExtra(quick);
+                        return;
+                      }
                       setQuick("");
                       if (key === "メモ")
                         save({
@@ -2192,12 +2386,8 @@ function App() {
                           body: "",
                           refs: [sel],
                         });
-                      else if (key === "その他")
-                        document
-                          .querySelector<HTMLButtonElement>(".actions button")
-                          ?.focus();
                       else {
-                        invokeAction(key, actions[key]);
+                        invokeAction(key, registered(options)[key]);
                         document
                           .querySelector<HTMLTextAreaElement>(
                             "[aria-label=指示]",
@@ -2297,6 +2487,7 @@ function App() {
                           Object.entries(a.rects!).map(([key, rects]) => ({
                             page: Number(key) + 1,
                             y: rects[0]?.origin?.y ?? rects[0]?.y ?? 0,
+                            selected: sel?.id === a.id,
                             label: n.body || a.exact || "無題",
                             open: () => {
                               B(n.id);
@@ -2325,10 +2516,70 @@ function App() {
           </div>
         </Workspace>
         {panel && (
-          <aside>
+          <aside className={wide ? "figureFocus" : ""}>
+            {embedded && fig && (
+              <div className="embeddedFigure">
+                <WebPane
+                  key={fig.id + ":" + fig.index}
+                  doc={{ id: fig.id, name: "図" }}
+                  pane={figurePane}
+                  hidden={!!remote || table || palette !== null || !!draft}
+                  pick={pickPanel}
+                  figure={fig}
+                />
+              </div>
+            )}
             <section>
               <div className="paneTitle">
-                <h2>{sel ? "選択範囲" : "ノート"}</h2>
+                <h2>
+                  {sel
+                    ? sel.page
+                      ? "選択範囲 · p." + sel.page
+                      : "選択範囲"
+                    : "ノート"}
+                </h2>
+                {busy && (
+                  <button className="stop" onClick={() => api.stop()}>
+                    停止
+                  </button>
+                )}
+                {active && !active.deleted && (
+                  <button
+                    title="メモの固定"
+                    aria-label="メモの固定"
+                    aria-pressed={!!active.pinned}
+                    onClick={() =>
+                      save({
+                        ...active,
+                        pinned: !active.pinned,
+                        figure: undefined,
+                      })
+                    }
+                  >
+                    <Pin />
+                  </button>
+                )}
+                {fig && (
+                  <button
+                    title="図とメモを上下に分割"
+                    aria-label="図とメモを上下に分割"
+                    aria-pressed={embedded}
+                    onClick={() => {
+                      embed(!embedded);
+                      widen(!embedded);
+                    }}
+                  >
+                    <Rows2 />
+                  </button>
+                )}
+                <button
+                  title="補助ペインを広げる"
+                  aria-label="補助ペインを広げる"
+                  aria-pressed={wide}
+                  onClick={() => widen(!wide)}
+                >
+                  <Maximize2 />
+                </button>
                 <button
                   title="読解操作の設定"
                   aria-label="読解操作の設定"
@@ -2348,6 +2599,24 @@ function App() {
                   <X />
                 </button>
               </div>
+              {returnPoint && (
+                <button
+                  onClick={async () => {
+                    const point = returnPoint;
+                    rememberPoint(undefined);
+                    if (doc?.id !== point.doc.id) await open(point.doc);
+                    if (point.doc.url)
+                      await api.restoreScroll(point.doc.url, point.offset);
+                    else {
+                      offsets.current[point.doc.id] = point.offset;
+                      const el = area.current?.querySelector("[data-viewport]");
+                      if (el) el.scrollTop = point.offset;
+                    }
+                  }}
+                >
+                  元の位置へ戻る
+                </button>
+              )}
               {!webTools && readingActions()}
               {draft && (
                 <form
@@ -2374,6 +2643,31 @@ function App() {
                       }
                     />
                   </label>
+                  <fieldset>
+                    <legend>選択バーの操作順</legend>
+                    {(draft.primary || ["訳す", "短く", "補足"]).map(
+                      (name, i) => (
+                        <select
+                          key={i}
+                          aria-label={"優先操作 " + (i + 1)}
+                          value={name}
+                          onChange={(e) => {
+                            const order = [
+                              ...(draft.primary || ["訳す", "短く", "補足"]),
+                            ];
+                            const other = order.indexOf(e.target.value);
+                            if (other >= 0) order[other] = name;
+                            order[i] = e.target.value;
+                            setDraft({ ...draft, primary: order });
+                          }}
+                        >
+                          {Object.keys(registered(draft)).map((key) => (
+                            <option key={key}>{key}</option>
+                          ))}
+                        </select>
+                      ),
+                    )}
+                  </fieldset>
                   {Object.entries(registered(draft)).map(([key, initial]) => (
                     <div key={key}>
                       <label>
@@ -2761,8 +3055,27 @@ function App() {
                 {notes.map((n) => (
                   <div key={n.id} data-annotation={n.id}>
                     <button
+                      onFocus={(e) => {
+                        // Pointer focus precedes click. Moving the row during that
+                        // interval can send mouseup to a different target.
+                        if(!e.currentTarget.matches(":focus-visible"))return;
+                        const ref = n.refs.find(
+                          (a) => a.doc.id === id && a.doc.url === doc?.url,
+                        );
+                        if (ref && !n.deleted) {
+                          A(ref);
+                          if (doc?.url && !ref.image)
+                            api.reveal(ref, true).catch(() => {});
+                        }
+                      }}
                       onClick={() =>
-                        n.deleted ? save({ ...n, deleted: false }) : B(n.id)
+                        n.deleted
+                          ? save({ ...n, deleted: false })
+                          : (B(n.id),
+                            n.refs.some((a) => a.doc.id === id) &&
+                              reveal(n.refs.find((a) => a.doc.id === id)!).then(
+                                () => B(n.id),
+                              ))
                       }
                     >
                       {n.deleted
@@ -2822,8 +3135,12 @@ function App() {
                         );
                       })}
                       {t.refs.map((a: Anchor) => (
-                        <button key={a.id} onClick={() => reveal(a)}>
-                          {a.doc.name}
+                        <button
+                          title={a.doc.name}
+                          key={a.id}
+                          onClick={() => reveal(a)}
+                        >
+                          <span>{a.doc.name}</span> · {sourceTitle(a)}
                         </button>
                       ))}
                       <div className="answer">
@@ -2881,6 +3198,7 @@ function App() {
                       {a.image ? "PNG" : "本文"}
                     </small>
                     <div className="excerpt">{a.exact}</div>
+                    <button onClick={() => reveal(a)}>原文へ</button>
                     <button
                       aria-pressed={kept.includes(a.id)}
                       onClick={() =>
@@ -2926,11 +3244,25 @@ function App() {
                       ))}
                   </div>
                 )}
+                {ambiguous && (
+                  <div role="group" aria-label="参照先を選択">
+                    <strong>「これ」はどの箇所ですか？</strong>
+                    {refs.map((a, i) => (
+                      <button key={i} onClick={() => R([a])}>
+                        {i + 1}. {a.exact || a.doc.name}
+                      </button>
+                    ))}
+                    <button onClick={() => send(true)}>全件を送信</button>
+                  </div>
+                )}
                 <textarea
                   aria-label="指示"
                   placeholder="質問や変更内容"
                   value={prompt}
-                  onChange={(e) => F(e.target.value)}
+                  onChange={(e) => {
+                    clarify(false);
+                    F(e.target.value);
+                  }}
                   onKeyDown={(e) => {
                     if (
                       !e.nativeEvent.isComposing &&
@@ -2940,11 +3272,12 @@ function App() {
                       send();
                   }}
                 />
+                {refs.length > 0 && (
+                  <small className="destination">送信先 · Codex</small>
+                )}
                 {busy && <span role="status">{events.at(-1)}</span>}
-                {busy ? (
-                  <button onClick={() => api.stop()}>停止</button>
-                ) : (
-                  <button className="send" onClick={send}>
+                {!busy && (
+                  <button className="send" onClick={() => send()}>
                     <Send />
                     Codexに送信
                   </button>
@@ -2965,8 +3298,12 @@ function App() {
                       E("");
                       try {
                         await api.ask("", [], "probe");
-                      } catch {
-                        E("Codexに接続できません。ログインを確認してください");
+                      } catch (failure) {
+                        E(
+                          /EACCES|EEXIST|EPERM|ENOTDIR/.test(String(failure))
+                            ? "Codex作業フォルダーを作成できません。保存先と書込権限を確認"
+                            : "Codexに接続できません。ログインと通信環境を確認して再試行してください",
+                        );
                       } finally {
                         Q(false);
                       }
@@ -2979,7 +3316,12 @@ function App() {
                   ))}
                 </div>
               )}
-              <details>
+              <details
+                onToggle={(e) => {
+                  if (e.currentTarget.open) widen(true);
+                  else if (!embedded) widen(false);
+                }}
+              >
                 <summary>図の作成・変更</summary>
                 <small>図からの外部通信・ファイル参照は禁止</small>
                 <fieldset disabled={busy}>
@@ -3174,6 +3516,7 @@ function App() {
                       >
                         選択に複製
                       </button>
+                      <h3>履歴</h3>
                       {fig.versions.map((v, index) => (
                         <button
                           key={index}

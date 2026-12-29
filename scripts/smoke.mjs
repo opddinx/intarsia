@@ -1106,6 +1106,7 @@ try {
       : ".local/p1-pdf.png",
   });
   await page.getByText("資料", { exact: true }).click();
+  await page.getByRole("tab",{name:"関係図"}).click();
   await page.getByText("最初の2件を結ぶ").click();
   await page.getByText("未確認").click();
   await page.getByText("確認済み").waitFor();
@@ -1116,6 +1117,7 @@ try {
   await app.evaluate(({ dialog }, dir) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
   }, parent);
+  await page.getByRole("tab",{name:"一覧"}).click();
   await page.getByText("バックアップと書き出し").click();
   await page.getByText("書き出しました").waitFor();
   const backup = resolve(parent, (await readdir(parent))[0]);
@@ -1138,9 +1140,9 @@ try {
     .locator('[data-page="1"] img')
     .first()
     .waitFor({ timeout: 10000 });
-  if (String(await measure(restored)) !== "37,53,290,73")
-    throw Error("crop bounds");
+  assert.deepEqual(await measure(restored),[37,53,290,73],"crop bounds");
   await restored.getByText("資料", { exact: true }).click();
+  await restored.getByRole("tab",{name:"関係図"}).click();
   await restored.getByText("確認済み").waitFor({ timeout: 10000 });
   const long = resolve(".local/" + "長い論文題名".repeat(15) + ".pdf");
   await writeFile(long, await readFile(".local/raster.pdf"));
@@ -1287,6 +1289,7 @@ try {
     let library = restored.locator(".library");
     if (!(await library.count()))
       await restored.getByText("資料", { exact: true }).click();
+    await library.getByRole("tab",{name:"目次"}).click();
     let chapter = library.locator('[aria-label="章節 1"]');
     await chapter.waitFor();
     if (!/Projection/.test(await chapter.inputValue()))
@@ -1321,6 +1324,7 @@ try {
     await restored.mouse.down();
     await restored.mouse.move(image.x + 260, image.y + 275);
     await restored.mouse.up();
+    await library.getByRole("tab",{name:"関係図"}).click();
     await library.getByText("選択を始点に").click();
     await restored.locator("header").getByText("projection.pdf").click();
     await restored.locator('[data-page="1"] img').first().waitFor();
@@ -1373,13 +1377,12 @@ try {
     library = restored.locator(".library");
     chapter = library.locator('[aria-label="章節 1"]');
     await restored.getByText("資料", { exact: true }).click();
-    await library
-      .locator("button")
-      .filter({ hasText: "projection.pdf" })
-      .last()
-      .click();
+    await library.locator(".libraryDoc button").filter({hasText:"projection.pdf"}).first().click();
+    await library.getByRole("tab",{name:"目次"}).click();
     await chapter.waitFor();
     if ((await chapter.inputValue()) !== "修正済み") throw Error("edit lost");
+    await library.getByRole("tab",{name:"関係図"}).click();
+    await library.locator("[data-related] button").first().click();
     await library
       .getByText(/選択中/)
       .first()
@@ -1400,12 +1403,10 @@ try {
     restored = await app.firstWindow({ timeout: 15000 });
     await restored.getByText("資料", { exact: true }).click();
     library = restored.locator(".library");
-    await library
-      .locator("button")
-      .filter({ hasText: "projection.pdf" })
-      .last()
-      .click();
+    await library.locator(".libraryDoc button").filter({hasText:"projection.pdf"}).first().click();
+    await library.getByRole("tab",{name:"目次"}).click();
     await library.locator('[aria-label="章節 1"]').waitFor();
+    await library.getByRole("tab",{name:"関係図"}).click();
     if (await library.locator('[aria-label="関係を変更"]').count())
       throw Error("deleted relation returned");
     console.log("T11 PASS");

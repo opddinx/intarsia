@@ -13,7 +13,9 @@ contextBridge.exposeInMainWorld("host", {
   backup: () => ipcRenderer.invoke("backup"),
   headings: (url, index) => ipcRenderer.invoke("headings", url, index),
   capture: (url) => ipcRenderer.invoke("capture", url),
-  reveal: (a) => ipcRenderer.invoke("reveal", a),
+  reveal: (a, focusOnly = false) => ipcRenderer.invoke("reveal", a, focusOnly),
+  readScroll: (url) => ipcRenderer.invoke("web:scroll", url),
+  restoreScroll: (url, y) => ipcRenderer.invoke("web:scroll", url, y),
   lines: (id, url, refs) => ipcRenderer.invoke("web:lines", id, url, refs),
   webLayout(fn) {
     const listener = (_, id, action) => fn(id, action);

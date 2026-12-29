@@ -1067,3 +1067,223 @@ aside fieldset {
   max-height: 32vh;
   overflow: auto;
 }
+/* Keep the document usable when the user opens the inspector. */
+.library {
+  flex: 0 0 224px;
+  padding: 16px;
+}
+.inventory > input {
+  width: 100%;
+  margin-block: 8px;
+}
+.inventory > button {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.railSwitch,
+.compactSwitch {
+  display: flex;
+  gap: 4px;
+}
+.railSwitch {
+  position: sticky;
+  top: -16px;
+  z-index: 2;
+  background: var(--desk);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 8px;
+}
+.railSwitch button {
+  flex: 1;
+  padding-inline: 4px;
+}
+button[role="tab"][aria-selected="true"] {
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--paper);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.compactSwitch {
+  display: none;
+}
+aside {
+  flex: none;
+  width: min(400px, calc(100vw - 640px));
+}
+aside.figureFocus {
+  width: min(560px, calc(100vw - 640px));
+}
+main:has(.library) aside {
+  width: clamp(320px, calc(100vw - 864px), 400px);
+}
+main:has(.library) aside.figureFocus {
+  width: clamp(320px, calc(100vw - 864px), 560px);
+}
+aside:has(.embeddedFigure) {
+  display: flex;
+  flex-direction: column;
+}
+.embeddedFigure {
+  display: flex;
+  min-height: 0;
+  flex: 0 0 45%;
+  border-bottom: 1px solid var(--rule);
+}
+aside:has(.embeddedFigure) > section {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.paneTitle {
+  position: sticky;
+  top: -16px;
+  z-index: 3;
+  background: var(--paper);
+  padding-block: 8px;
+}
+.paneTitle .stop {
+  width: auto;
+  color: var(--accent);
+  padding-inline: 6px;
+}
+aside small,
+.library small {
+  font-size: 12px;
+  line-height: 18px;
+}
+aside .answer {
+  max-width: 40em;
+}
+.library h3,
+aside h3 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.library select,
+aside select {
+  font: inherit;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  max-width: 100%;
+  height: 28px;
+}
+.relationMap {
+  max-height: 38vh;
+  overflow: auto;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 8px;
+}
+.relationPath {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin: 8px 0;
+}
+.relationPath button {
+  text-align: left;
+  background: var(--paper);
+}
+.relationPath .relationArrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  color: var(--accent);
+}
+.annotationRail article > strong {
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.annotationRail article > button:first-of-type {
+  display: block;
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 12px;
+}
+input,
+textarea,
+select {
+  border-radius: 4px;
+}
+.note-mark {
+  min-height: 28px;
+  width: 28px;
+  height: 28px;
+  left: -4px;
+  border: 6px solid transparent;
+  background-clip: padding-box;
+}
+@media (max-width: 1183px) {
+  main:has(aside) .library {
+    display: none;
+  }
+  main:has(.library) aside,
+  main:has(.library) aside.figureFocus {
+    width: min(400px, calc(100vw - 640px));
+  }
+}
+@media (max-width: 959px) {
+  .compactSwitch {
+    display: flex;
+  }
+  main aside,
+  main:has(.library) aside,
+  main aside.figureFocus,
+  main:has(.library) aside.figureFocus {
+    width: 100%;
+  }
+  main:has(aside) .panes {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .library,
+  aside,
+  .selectionTools,
+  .webSelection {
+    animation: panelReveal 140ms ease-out;
+  }
+  @keyframes panelReveal {
+    from {
+      opacity: 0.65;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+.selectionTools .actions {
+  padding: 0;
+  margin: 0;
+  border: none;
+  gap: 4px;
+}
+.selectionTools button:not(:has(svg)) {
+  width: auto;
+  padding: 2px 8px;
+}
+.selectionTools {
+  max-width: calc(100% - 16px);
+  overflow: auto;
+}
+.note-mark[data-current="true"] {
+  outline: 2px solid #17665e;
+  outline-offset: -3px;
+}
+.annotationRail [data-aligned]:focus-within {
+  border-left-width: 4px;
+  background: var(--wash);
+}
+.destination {
+  display: block;
+  color: var(--muted);
+  margin-bottom: 4px;
+}

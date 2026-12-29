@@ -54,6 +54,7 @@ try {
     });
   });
   await click("PDFを開く");
+  await p.getByRole("tab", { name: "目次" }).click();
   const child = p.getByLabel("章節 2", { exact: true });
   await child.waitFor();
   assert.match(await child.inputValue(), /Perspective/);
@@ -82,6 +83,7 @@ try {
         .waitFor();
   }
   await click("候補を結ぶ · projection.pdf p.1");
+  await p.getByRole("tab", { name: "関係図" }).click();
   await p.getByText("未確認", { exact: true }).waitFor();
   const edge = (await p.evaluate(() => window.host.read("edges")))[0];
   assert.match(edge.a.exact, /Eq/);
@@ -110,10 +112,12 @@ try {
     await p.getByText("確認済み").waitFor();
     console.log("proposal PASS");
   }
+  await p.getByRole("tab", { name: "目次" }).click();
   await p.locator(".references button").first().click();
   await click("新規メモ");
   await p.getByLabel("メモ", { exact: true }).fill("図1と式の対応");
   await p.getByText("保存済み").waitFor();
+  await p.getByRole("tab", { name: "関係図" }).click();
   const mode = p.getByLabel("関係図の範囲");
   await mode.selectOption("文献内");
   assert.ok(await p.getByText("比較表").isDisabled());

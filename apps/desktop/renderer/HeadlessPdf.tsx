@@ -164,7 +164,13 @@ export function HeadlessPdf({
   restoreY?: number;
   rotation: number;
   lineRefs?: { id: string; rects?: Record<number, any[]> }[];
-  annotations?: { page: number; y: number; label: string; open: () => void }[];
+  annotations?: {
+    page: number;
+    y: number;
+    selected?: boolean;
+    label: string;
+    open: () => void;
+  }[];
   marks?: Record<number, any[]>;
   crop: boolean;
   src: string;
@@ -273,8 +279,8 @@ export function HeadlessPdf({
           { rotation, scale: zoom, url: src, documentId: "reader" },
         ],
       }),
-      plugin(ViewportPluginPackage),
-      plugin(ScrollPluginPackage),
+      plugin(ViewportPluginPackage, { viewportGap: 24 }),
+      plugin(ScrollPluginPackage, { defaultPageGap: 16 / zoom }),
       plugin(RotatePluginPackage, { defaultRotation: rotation }),
       plugin(RenderPluginPackage),
       plugin(InteractionManagerPluginPackage),
@@ -478,6 +484,7 @@ export function HeadlessPdf({
                             position: "relative",
                             width,
                             height,
+                            boxShadow: "0 1px 4px #00000012",
                             background: "white",
                           }}
                         >
@@ -643,6 +650,7 @@ function NoteMarks({ items, zoom, height }: any) {
           type="button"
           key={i}
           className="note-mark"
+          data-current={items.some((n: any) => n.selected)}
           aria-label={
             "注釈 " +
             items.length +

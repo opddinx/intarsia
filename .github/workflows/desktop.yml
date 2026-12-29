@@ -26,4 +26,5 @@ jobs:
       - run: node scripts/studio.mjs
       - run: node scripts/workspace.mjs
       - run: node scripts/alignment.mjs
+      - run: node scripts/design.mjs
       - run: node scripts/package.mjs --test

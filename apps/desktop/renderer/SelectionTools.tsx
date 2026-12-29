@@ -20,13 +20,17 @@ const icons = {
 };
 type Action = keyof typeof icons;
 export function SelectionTools({
-  image,
+  primary,
+  expanded,
+  more,
   hidden,
   run,
 }: {
-  image: boolean;
+  primary: string[];
+  expanded: boolean;
+  more: React.ReactNode;
   hidden: string[];
-  run: (key: Action) => void;
+  run: (key: string) => void;
 }) {
   const tools = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -73,10 +77,8 @@ export function SelectionTools({
       surface.removeEventListener("scroll", hide, true);
       window.removeEventListener("resize", hide);
     };
-  }, []);
-  const keys: Action[] = image
-    ? ["図解", "質問", "メモ", "その他"]
-    : ["訳す", "短く", "補足", "メモ", "その他"];
+  }, [expanded]);
+  const keys = [...primary, "メモ", "その他"];
   return (
     <div
       className="selectionTools"
@@ -85,25 +87,27 @@ export function SelectionTools({
       ref={tools}
       hidden
     >
-      {keys
-        .filter((key) => !hidden.includes(key))
-        .map((key) => {
-          const Icon = icons[key];
-          return (
-            <button
-              key={key}
-              title={key}
-              aria-label={"選択範囲の操作 " + key}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                tools.current!.hidden = true;
-                run(key);
-              }}
-            >
-              <Icon />
-            </button>
-          );
-        })}
+      {expanded && more}
+      {!expanded &&
+        keys
+          .filter((key) => !hidden.includes(key))
+          .map((key) => {
+            const Icon = icons[key as Action];
+            return (
+              <button
+                key={key}
+                title={key}
+                aria-label={"選択範囲の操作 " + key}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (key !== "その他") tools.current!.hidden = true;
+                  run(key);
+                }}
+              >
+                {Icon ? <Icon /> : key}
+              </button>
+            );
+          })}
     </div>
   );
 }

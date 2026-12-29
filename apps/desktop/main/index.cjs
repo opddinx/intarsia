@@ -644,7 +644,15 @@ app.whenReady().then(() => {
         })
       : [];
   });
-  ipcMain.handle("reveal", async (e, a) => {
+  ipcMain.handle("web:scroll", async (e, url, y) => {
+    trusted(e);
+    const wc = browser?.webContents;
+    if (!wc || wc.getURL() !== url) return 0;
+    return wc.executeJavaScriptInIsolatedWorld(1001, [
+      { code: Number.isFinite(y) ? `scrollTo(0,${y})` : "scrollY" },
+    ]);
+  });
+  ipcMain.handle("reveal", async (e, a, focusOnly = false) => {
     trusted(e);
     if (!browser || browser.webContents.getURL() !== a.url) return false;
     const wc = browser.webContents;
@@ -676,7 +684,7 @@ app.whenReady().then(() => {
           }
           if(JSON.stringify(actual.filter(Boolean))!==JSON.stringify(headings))return false
         }
-        getSelection().removeAllRanges();getSelection().addRange(r);n.parentElement.scrollIntoView({block:'center'});return true}
+        getSelection().removeAllRanges();getSelection().addRange(r);if(!${!!focusOnly})n.parentElement.scrollIntoView({block:'center'});return true}
         k=stop
       }
     })()`);
