@@ -1,86 +1,115 @@
-const match = String(window.selectionText || "").match(/(\d+(?:\.\d+)?)\s*[·*×]?\s*x\s*\/\s*z/i);
+const match = String(window.selectionText || "").match(/(\d+(?:\.\d+)?)\s*[·×*]?\s*x\s*\/\s*z/i);
+const initialF = match ? Math.max(200, Math.min(1200, +match[1])) : 800;
+
 document.body.innerHTML = `
 <style>
-body{margin:0;background:#f5f7fa;color:#233348;font:14px system-ui,sans-serif}
-main{max-width:850px;margin:auto;padding:20px}
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#f7f9fc;color:#203047;font:14px system-ui,sans-serif}
+main{max-width:900px;margin:auto}
 h2{font-size:19px;margin:0 0 6px}
-p{margin:5px 0 16px;color:#607087;font-size:13px}
-.controls,.views,.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-label,section,.stats div{background:white;border:1px solid #dde4ec;border-radius:12px;padding:14px}
-output{float:right;font-weight:600;color:#087f8c}
-input{display:block;width:100%;margin:14px 0 2px;accent-color:#087f8c}
-.views,.stats{margin-top:12px}
-section{padding:12px;min-width:0}
-svg{width:100%;display:block}
-b{font-size:14px}
-.stats div{text-align:center}
-.stats strong{font-size:23px;color:#087f8c;font-variant-numeric:tabular-nums}
-small{color:#697b91}
+p{margin:5px 0;color:#64748b;font-size:12px}
+.controls,.views,.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+label,article,.stats div{background:white;border:1px solid #dce4ed;border-radius:12px;padding:13px;min-width:0}
+output{float:right;font-weight:600;color:#1769aa;font-variant-numeric:tabular-nums}
+input{display:block;width:100%;margin:12px 0 2px;accent-color:#1976b9}
+h3{margin:0;font-size:14px}
+svg{display:block;width:100%;height:auto}
+svg text{font:11px system-ui,sans-serif;fill:#64748b}
+.stats{margin-top:12px}
+.stats strong{font-size:23px;font-weight:600;color:#116e91;font-variant-numeric:tabular-nums}
+.stats small{color:#64748b}
+.legend{display:flex;gap:15px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:#64748b}
+@media(max-width:480px){body{padding:9px}.views,.controls,.stats{gap:6px}article,label,.stats div{padding:8px}}
 </style>
 <main>
 <h2>3D点群と透視投影</h2>
-<p>平均 (0, 0, z)　共分散 diag(0.04, 0.01, 0.01)</p>
-<div class="controls">
+<p>μ = (0, 0, z)　Σ = diag(0.04, 0.01, 0.01)</p>
+<p>π(x, y, z) = (fx/z, fy/z)　　Σ′ = JΣJᵀ</p>
+<section class="controls">
 <label>奥行き z <output id="zv"></output><input type="range" id="z" min="1" max="10" step="0.1" value="4"></label>
-<label>焦点距離 f <output id="fv"></output><input type="range" id="f" min="200" max="1200" step="1" value="${match ? Number(match[1]) : 800}"></label>
-</div>
-<div class="views">
-<section><b>3D点群</b> <small>固定8点</small><svg id="cloud" viewBox="0 0 340 300"></svg></section>
-<section><b>投影楕円</b> <small>1σ・単位 px</small><svg id="projection" viewBox="0 0 340 300"></svg></section>
-</div>
-<div class="stats">
-<div>σX　<strong id="sx"></strong> px</div>
-<div>σY　<strong id="sy"></strong> px</div>
-</div>
-<p style="margin-top:14px;text-align:center">(X, Y) = (fx/z, fy/z)　　σX = 0.2f/z　　σY = 0.1f/z</p>
+<label>焦点距離 f <output id="fv"></output><input type="range" id="f" min="200" max="1200" step="any" value="${initialF}"></label>
+</section>
+<section class="views">
+<article><h3>3D点群 · 固定8点</h3><svg id="cloud" viewBox="0 0 340 300"></svg></article>
+<article><h3>投影楕円 · 1σ</h3><svg id="projection" viewBox="0 0 340 300"></svg></article>
+</section>
+<section class="stats">
+<div>σX = 0.2f / z<br><strong id="sx"></strong> <small>px</small></div>
+<div>σY = 0.1f / z<br><strong id="sy"></strong> <small>px</small></div>
+</section>
+<div class="legend"><span style="color:#1677b8">● 手前の4点</span><span style="color:#e28a32">● 奥の4点</span><span style="color:#008b77">◯ 線形近似の1σ楕円</span></div>
 </main>`;
-const $ = id => document.getElementById(id);
-const line = (a,b,c,d,color="#cbd5e1",extra="") => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${color}" ${extra}/>`;
-const dot = (x,y,r,color) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" stroke="white" stroke-width="1.3"/>`;
-const txt = (x,y,t,color="#687b91") => `<text x="${x}" y="${y}" fill="${color}" font-size="11" text-anchor="middle">${t}</text>`;
-const offsets = [];
-for(const x of [-.2,.2]) for(const y of [-.1,.1]) for(const z of [-.1,.1]) offsets.push([x,y,z]);
+
+const el = id => document.getElementById(id);
+const line = (a,b,c="#cbd5e1",w=1,d="") =>
+  `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}"/>`;
+const dot = (p,c,r=4) =>
+  `<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${c}" stroke="white" stroke-width="1"/>`;
+const txt = (x,y,s,anchor="middle") =>
+  `<text x="${x}" y="${y}" text-anchor="${anchor}">${s}</text>`;
+const color = k => k < 0 ? "#1677b8" : "#e28a32";
+const signs = [-1,1];
+const offsets = signs.flatMap(i=>signs.flatMap(j=>signs.map(k=>[i*.2,j*.1,k*.1])));
+
 function draw(){
-  const z=+$("z").value,f=+$("f").value;
-  $("zv").value=z.toFixed(1);
-  $("fv").value=f+" px";
-  const sx=.2*f/z,sy=.1*f/z;
-  $("sx").textContent=sx.toFixed(2);
-  $("sy").textContent=sy.toFixed(2);
-  const points=offsets.map(([x,y,d])=>[x,y,z+d]);
-  const iso=([x,y,d])=>[170+430*x+245*(d-z),143-460*y+125*x-205*(d-z)];
-  const projected=points.map(iso);
-  let a="";
-  for(let i=-2;i<=2;i++){
-    a+=line(...iso([i*.1,-.13,z-.2]),...iso([i*.1,-.13,z+.2]),"#e5ebf1");
-    a+=line(...iso([-.2,-.13,z+i*.1]),...iso([.2,-.13,z+i*.1]),"#e5ebf1");
+  const z = +el("z").value, f = +el("f").value;
+  const sx = .2*f/z, sy = .1*f/z;
+  el("zv").textContent = z.toFixed(1);
+  el("fv").textContent = `${+f.toFixed(2)} px`;
+  el("sx").textContent = +sx.toFixed(4);
+  el("sy").textContent = +sy.toFixed(4);
+
+  const points = offsets.map(([x,y,d])=>[x,y,z+d]);
+  const iso = (x,y,t)=>[170+450*x+250*(t-z),143-450*y-175*(t-z)+100*x];
+  let a = "";
+  for(const [x,y,t,name] of [[.31,0,z,"X"],[0,.24,z,"Y"],[0,0,z+.48,"Z"]]){
+    const end = iso(x,y,t);
+    a += line(iso(-x,-y,2*z-t),end,"#94a3b8",1,"4 3");
+    a += txt(end[0]+6,end[1]-5,name);
   }
-  for(const [v,name] of [[[.31,0,z],"x"],[[0,.24,z],"y"],[[0,0,z+.49],"z"]]){
-    const [x,y]=iso(v);
-    a+=line(170,143,x,y,"#94a3b8")+txt(x+7,y-5,name);
-  }
-  projected.forEach((p,i)=>{
-    for(const bit of [1,2,4]) if(!(i&bit)) a+=line(...p,...projected[i|bit],"#80b8c3",'stroke-width="1.5"');
+  points.forEach((p,i)=>{
+    for(const bit of [1,2,4]){
+      if(!(i&bit)) a+=line(iso(...p),iso(...points[i|bit]),"#9aafc2",1.5);
+    }
   });
-  for(const i of [1,3,5,7,0,2,4,6]) a+=dot(...projected[i],5,i%2?"#76b5da":"#087f8c");
-  a+=dot(170,143,4,"#e68a36")+txt(170,278,`中心 (0, 0, ${z.toFixed(1)})`);
-  $("cloud").innerHTML=a;
-  const k=.53,cx=170,cy=143;
+  for(const k of [1,-1]){
+    points.forEach(p=>{
+      if(Math.sign(p[2]-z)===k) a+=dot(iso(...p),color(k),5);
+    });
+  }
+  a+=dot(iso(0,0,z),"#008b77",3.5);
+  a+=txt(170,248,`中心 (0, 0, ${z.toFixed(1)})`);
+  a+=line([35,274],[305,274],"#d5dee9",3);
+  for(let i=0;i<=10;i++){
+    a+=line([35+27*i,270],[35+27*i,278],"#94a3b8");
+    if(i%2===0) a+=txt(35+27*i,292,i);
+  }
+  a+=dot([35+27*z,274],"#008b77",5)+txt(18,278,"z");
+  el("cloud").innerHTML=a;
+
+  const scale = .57;
+  const uv = (x,y)=>[170+x*scale,145-y*scale];
   let b="";
-  for(let n=-250;n<=250;n+=50){
-    const x=cx+n*k,y=cy-n*k;
-    b+=line(x,10,x,276,n?"#e8edf3":"#9aabbd");
-    b+=line(37,y,303,y,n?"#e8edf3":"#9aabbd");
-    if(n%100===0) b+=txt(x,290,n)+txt(19,y+4,n);
+  for(let i=-200;i<=200;i+=50){
+    b+=line(uv(i,-200),uv(i,200),i?"#e8edf3":"#94a3b8");
+    b+=line(uv(-250,i),uv(250,i),i?"#e8edf3":"#94a3b8");
+    if(i%100===0){
+      b+=txt(uv(i,0)[0],276,i);
+      if(i) b+=txt(23,uv(0,i)[1]+4,i,"end");
+    }
   }
-  b+=txt(316,147,"X")+txt(181,13,"Y");
-  b+=`<ellipse cx="${cx}" cy="${cy}" rx="${sx*k}" ry="${sy*k}" fill="#0d94881c" stroke="#087f8c" stroke-width="2.2"/>`;
-  b+=line(cx,cy,cx+sx*k,cy,"#e68a36",'stroke-width="2"')+line(cx,cy,cx,cy-sy*k,"#e68a36",'stroke-width="2"');
-  points.forEach(([x,y,d])=>{
-    b+=dot(cx+k*f*x/d,cy-k*f*y/d,3.5,d>z?"#76b5da":"#087f8c");
-  });
-  $("projection").innerHTML=b+dot(cx,cy,3,"#e68a36");
+  b+=txt(318,139,"X")+txt(181,22,"Y");
+  b+=`<ellipse cx="170" cy="145" rx="${sx*scale}" ry="${sy*scale}" fill="#14b8a6" fill-opacity=".13" stroke="#008b77" stroke-width="2"/>`;
+  b+=line(uv(-sx,0),uv(sx,0),"#008b77",1.2,"3 2");
+  b+=line(uv(0,-sy),uv(0,sy),"#008b77",1.2,"3 2");
+  for(const k of [1,-1]){
+    points.forEach(([x,y,t])=>{
+      if(Math.sign(t-z)===k) b+=dot(uv(f*x/t,f*y/t),color(k),Math.min(4,Math.max(1.5,sx*scale*.09)));
+    });
+  }
+  b+=txt(170,295,"投影座標 (px)");
+  el("projection").innerHTML=b;
 }
-$("z").addEventListener("input",draw);
-$("f").addEventListener("input",draw);
+el("z").addEventListener("input",draw);
+el("f").addEventListener("input",draw);
 draw();
