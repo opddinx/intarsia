@@ -1,4 +1,26 @@
 import { mkdir } from "node:fs/promises";
+import assert from "node:assert/strict";
+
+export async function targets(p, state) {
+  const result = await p.evaluate(() => {
+    // PDF link hit areas follow the source rectangle at the current zoom.
+    const nodes = [...document.querySelectorAll("button:not(.internal), input, textarea, select, summary, [role=button]")];
+    const small = [];
+    let count = 0;
+    for (const el of nodes) {
+      const target = el.matches("input[type=checkbox]") ? el.closest("label") || el : el;
+      if (!target.checkVisibility()) continue;
+      const {width, height} = target.getBoundingClientRect();
+      if (!width || !height) continue;
+      count++;
+      if (width < 28 || height < 28)
+        small.push([el.tagName, el.title || el.ariaLabel || el.textContent.slice(0, 20), width, height]);
+    }
+    return {count, small};
+  });
+  console.log(state, result.count, "targets", result.small);
+  assert.deepEqual(result.small, [], state);
+}
 export async function screens(app, p, state) {
   if (!process.argv.includes("--screens")) return;
   await mkdir(".local/screens", { recursive: true });

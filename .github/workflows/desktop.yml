@@ -27,4 +27,10 @@ jobs:
       - run: node scripts/workspace.mjs
       - run: node scripts/alignment.mjs
       - run: node scripts/design.mjs
+      - run: node scripts/design.mjs --scale2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: display-${{ matrix.os }}
+          path: .local/dpi-*.png
+          retention-days: 3
       - run: node scripts/package.mjs --test

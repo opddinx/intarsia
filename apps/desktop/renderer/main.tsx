@@ -150,7 +150,8 @@ function RelationMap({
   return (
     <div className="relationMap" aria-label="関連する箇所">
       {shown.map((edge, k) => (
-        <div className="relationPath" key={k}>
+        <div className="relationRow" key={k}>
+        <div className="relationPath">
           <button title={edge.a.doc.name} onClick={() => reveal(edge.a)}>
             {sourceTitle(edge.a)} · {edge.a.exact || "画像"}
           </button>
@@ -173,6 +174,14 @@ function RelationMap({
           <button title={edge.b.doc.name} onClick={() => reveal(edge.b)}>
             {sourceTitle(edge.b)} · {edge.b.exact || "画像"}
           </button>
+        </div>
+        <button className="relationSummary" onClick={() => show(edge)}
+          title={sourceTitle(edge.a) + " → " + sourceTitle(edge.b)}>
+          <strong>{edge.label}</strong>
+          <span>{edge.confirmed ? "確認済" : "推定"}</span>
+          <span>{edge.a.exact || sourceTitle(edge.a)}</span>
+          <span>→ {edge.b.exact || sourceTitle(edge.b)}</span>
+        </button>
         </div>
       ))}
     </div>

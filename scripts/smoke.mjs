@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { screens, referenceViewport } from "./screens.mjs";
+import { screens, referenceViewport, targets } from "./screens.mjs";
 import { resolve } from "node:path";
 import { _electron as electron } from "@playwright/test";
 import { createServer } from "node:http";
@@ -1127,6 +1127,12 @@ try {
   await page.getByText("最初の2件を結ぶ").click();
   await page.getByText("未確認").click();
   await page.getByText("確認済み").waitFor();
+  if (process.argv.includes("--screens")) {
+    const path = await page.locator(".relationPath").first().boundingBox();
+    const item = await page.locator(".relationSummary").first().boundingBox();
+    assert.ok(path.x + path.width <= item.x && item.y < path.y + path.height);
+    await targets(page, "graph");
+  }
   await screens(app, page, "graph");
   await page.screenshot({ path: ".local/graph.png" });
   const parent = profile + "-backup";

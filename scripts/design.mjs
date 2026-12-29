@@ -2,9 +2,11 @@ import { _electron as electron } from "@playwright/test";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
-import { screens, referenceViewport } from "./screens.mjs";
+import { screens, referenceViewport, targets } from "./screens.mjs";
 const dir = await mkdtemp(resolve(".local/design-"));
-const app = await electron.launch({ args: [".", "--user-data-dir=" + dir] });
+const retina = process.argv.includes("--scale2");
+const app = await electron.launch({ args: [".", "--user-data-dir=" + dir,
+  ...(retina ? ["--force-device-scale-factor=2"] : [])] });
 const p = await app.firstWindow();
 p.setDefaultTimeout(7500);
 const click = (name) =>
@@ -27,6 +29,12 @@ async function dimensions(expected) {
   );
   console.log("widths", sizes);
   assert.deepEqual(sizes, expected);
+  await targets(p, "widths " + sizes);
+  if (retina) {
+    assert.equal(await p.evaluate(() => devicePixelRatio), 2);
+    const png = await p.screenshot({path: ".local/dpi-" + sizes.join("-") + ".png", scale:"device"});
+    assert.equal(png.readUInt32BE(16), expected.reduce((a,b)=>a+b)*2);
+  }
 }
 try {
   await resize(1440, 900);
@@ -86,6 +94,20 @@ try {
   await click("新規メモ");
   await p.getByLabel("メモ", { exact: true }).fill("焦点距離と投影の関係");
   await p.getByText("保存済み").waitFor();
+  const prompt = p.getByLabel("指示", {exact:true});
+  await prompt.fill("");
+  const session = await p.context().newCDPSession(p);
+  await prompt.evaluate(el => el.addEventListener("keydown", e => {
+    if (e.key === "Enter") el.dataset.composing = String(e.isComposing && e.isTrusted);
+  }));
+  await session.send("Input.imeSetComposition", {text:"変換中",selectionStart:0,selectionEnd:3});
+  await p.keyboard.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
+  assert.equal(await prompt.getAttribute("data-composing"), "true");
+  assert.equal(await prompt.inputValue(), "変換中");
+  assert.equal(await p.locator(".stop").count(), 0);
+  await session.send("Input.insertText",{text:"変換中"});
+  await session.detach();
+  await prompt.fill("");
   await click("図とメモを上下に分割");
   await dimensions([0, 880, 560]);
   await p.waitForTimeout(900);
