@@ -34,6 +34,7 @@ async function dimensions(expected) {
     assert.equal(await p.evaluate(() => devicePixelRatio), 2);
     const png = await p.screenshot({path: ".local/dpi-" + sizes.join("-") + ".png", scale:"device"});
     assert.equal(png.readUInt32BE(16), expected.reduce((a,b)=>a+b)*2);
+    assert.equal(png.readUInt32BE(20), ({1440:900,1024:768,900:720})[expected.reduce((a,b)=>a+b)]*2);
   }
 }
 try {
