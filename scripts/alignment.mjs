@@ -39,6 +39,7 @@ async function note(text) {
   await p.getByText("保存済み").waitFor();
 }
 async function check(target, count) {
+  console.log("target", target, count);
   await p.waitForFunction(
     ([y, n]) => {
       const rects = Array.from(
@@ -151,6 +152,9 @@ try {
     }),
   );
   await long.click();
+  await p.locator(".annotationRail").evaluate((rail) => {
+    rail.parentElement.scrollTop = 100;
+  });
   await click("削除");
   await p.locator("[aria-label=メモ]").waitFor({ state: "hidden" });
   // Opening the long note scrolls its source into view. Start both position

@@ -78,6 +78,10 @@ try {
     const link = page.getByLabel("内部リンク 2");
     await link.waitFor();
     await search.fill("study - 2");
+    await search.press("Control+k");
+    await page.getByLabel("操作と資料を検索").press("Escape");
+    await page.locator("dialog").waitFor({ state: "detached" });
+    assert.equal(await search.inputValue(), "study - 2");
     await search.press("Enter");
     await page.locator("[data-match]").first().waitFor();
     await page.screenshot({ path: "docs/evidence/pdf-search.png" });
@@ -188,11 +192,20 @@ try {
     );
   });
   if (process.argv.includes("--commands")) {
-    await app.evaluate(({ webContents }) => {
+    const openTabs = await page.locator("header .documentTab").count();
+    await app.evaluate(async ({ webContents }) => {
       const w = webContents
         .getAllWebContents()
         .find((w) => w.getURL().startsWith("http://127.0.0.1:"));
       w.focus();
+      await w.executeJavaScript(`(() => {
+        const input = document.createElement("input");
+        input.id = "draft";
+        input.value = "未送信";
+        document.body.prepend(input);
+        input.focus();
+        if (document.activeElement !== input) throw Error("Web input focus");
+      })()`);
       w.sendInputEvent({
         type: "keyDown",
         keyCode: "K",
@@ -201,6 +214,10 @@ try {
     });
     const q = page.getByLabel("操作と資料を検索");
     await q.waitFor();
+    assert.equal(await app.evaluate(({webContents}) =>
+      webContents.getAllWebContents().find(w => w.getURL().startsWith("http://127.0.0.1:"))
+        .executeJavaScript("(() => {const el=document.getElementById('draft');el.remove();return el.value})()")
+    ), "未送信");
     await page.screenshot({ path: "docs/evidence/commands.png" });
     await q.press("Escape");
     await page.locator("dialog").waitFor({ state: "detached" });
@@ -210,7 +227,7 @@ try {
     await page.waitForFunction(
       () => document.activeElement.getAttribute("aria-label") === "URL",
     );
-    assert.equal(await page.locator("header .documentTab").count(),1);
+    assert.equal(await page.locator("header .documentTab").count(), openTabs);
     assert.equal((await page.locator("aside blockquote").innerText()).trim(), "J");
     console.log("commands PASS");
   }

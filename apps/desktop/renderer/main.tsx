@@ -3030,7 +3030,17 @@ function App() {
                         編集履歴
                       </button>
                     )}
-                    <button onClick={() => save({ ...active, deleted: true })}>
+                    <button
+                      onClick={(event) => {
+                        // The editor disappears. Return its scroller to the
+                        // reading position used to align remaining notes.
+                        const rail = event.currentTarget
+                          .closest("aside")
+                          ?.querySelector(".annotationRail");
+                        if (rail?.parentElement) rail.parentElement.scrollTop = 0;
+                        save({ ...active, deleted: true });
+                      }}
+                    >
                       削除
                     </button>
                   </div>
